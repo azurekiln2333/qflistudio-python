@@ -1,5 +1,9 @@
 # Backend Development Guidelines
 
+> Execution policy: follow [Portable Workspace](../guides/portable-workspace.md).
+> Commands below are GitHub-hosted runner recipes. Do not execute builds, tests,
+> analyzers, SDK setup, dependency installs or device operations on this PC.
+
 This app embeds MicroPython and adapts it to Flutter through native bridges or
 FFI. Shared persistence belongs to adjacent `qfli_studio_core`. There is no
 app-owned HTTP service or database.
@@ -11,6 +15,7 @@ app-owned HTTP service or database.
 | [Native Python Runtime](./native-python-runtime.md) | VM, I/O, lifetime, channel and verification | Documented |
 | [Python FFI](./python-ffi.md) | Desktop/Apple packaging, C ownership, Windows reader | Documented |
 | [Native CI](./native-ci.md) | Hosted builds, ABI artifacts, checksums and cloud evidence | Documented |
+| [App CI](./app-ci.md) | Immutable core inputs, six platform packages and evidence limits | Documented |
 | [Offline Python Packages](./python-offline-packages.md) | Bundled modules, local transactions, actual VM compatibility | Documented |
 | [Android Build](./android-build.md) | NDK, JVM budgets, APK and installed-runtime checks | Documented |
 | [Directory Structure](./directory-structure.md) | Native, adapter, generated and shared ownership | Documented |

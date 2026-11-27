@@ -211,9 +211,19 @@ Flutter 插件拷 `libapp.so` 用的也是这个目录。
 
 打包时注意 DevEco 里 **Open 的必须是 `ohos`**。
 
-完整 App 构建还需要鸿蒙版 Flutter SDK、相邻目录中的 `qfli_studio_core`
-（见 `pubspec.yaml` 的 path 依赖），以及本机有效的签名配置。这些不是原生
-MicroPython 源码的一部分。仓库根目录运行 `flutter pub get` 后，从 `ohos` 打包：
+完整 App 构建使用鸿蒙版 Flutter SDK。
+共享核心检出到相邻目录 `../qflistudio-core`。
+Dart 包名仍为 `qfli_studio_core`。
+应用根配置覆盖 `vendor/re_editor` 与 `vendor/xterm`。
+这两个目录均位于共享核心内。
+云端工作流固定已发布的核心提交。
+Python 兼容性仍待云端验证。
+签名包还需有效的签名配置。
+这些输入不是原生 MicroPython 源码的一部分。
+依赖还原与构建仅在 GitHub 托管运行器上运行。
+下列命令仅供云端运行器参考。
+运行器在仓库根目录运行 `flutter pub get`。
+运行器再从 `ohos` 目录打包：
 
 ```powershell
 hvigorw.bat assembleHap --mode module -p product=default --no-daemon
@@ -244,16 +254,11 @@ hvigorw.bat assembleHap --mode module -p product=default --no-daemon
 
 ## 主机原生测试
 
-Linux 环境需要 GCC、标准 C 库、pthread 和 `/proc/self/fd`：
+主机原生测试仅在 GitHub 托管运行器上执行。
+不要使用本机 WSL。
 
 ```sh
 sh native/tests/run_host.sh
-```
-
-Windows 可使用已安装的 WSL 发行版，例如本机：
-
-```powershell
-wsl.exe -d qfli-java-build --exec sh /mnt/d/MyNewProjects/qfli_python/native/tests/run_host.sh
 ```
 
 脚本使用仓库中的 `micropython_embed` 和 C 桥接构建测试程序，不使用

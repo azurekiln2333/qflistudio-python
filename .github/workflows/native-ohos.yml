@@ -6,6 +6,9 @@ on:
       - "native/**"
       - "LICENSE"
       - "tool/python_native_provenance.py"
+      - "tool/ci/native_handoff.py"
+      - "tool/ci/native_handoff_test.py"
+      - "tool/ci/verify_artifact.py"
       - ".github/workflows/native-ohos.yml"
       - ".gitmodules"
   pull_request:
@@ -13,9 +16,19 @@ on:
       - "native/**"
       - "LICENSE"
       - "tool/python_native_provenance.py"
+      - "tool/ci/native_handoff.py"
+      - "tool/ci/native_handoff_test.py"
+      - "tool/ci/verify_artifact.py"
       - ".github/workflows/native-ohos.yml"
       - ".gitmodules"
+  # Both entry points build this run's checkout; arbitrary source refs and
+  # cross-run artifact selection are deliberately not accepted.
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      arm64-artifact-id:
+        description: Same-run arm64 artifact ID; consume only after this workflow succeeds
+        value: ${{ jobs.build.outputs.arm64-artifact-id }}
 
 permissions:
   contents: read
@@ -29,23 +42,30 @@ jobs:
     name: OpenHarmony arm64 and x86_64
     runs-on: ubuntu-22.04
     timeout-minutes: 40
+    outputs:
+      arm64-artifact-id: ${{ steps.arm64-artifact.outputs.artifact-id }}
     defaults:
       run:
         shell: bash
     env:
+      PYTHONDONTWRITEBYTECODE: "1"
       SDK_URL: https://repo.huaweicloud.com/openharmony/os/6.1-Release/ohos-sdk-windows_linux-public.tar.gz
       SDK_SHA256: b833b75a64ee46bbd7880921abbb49b733ec5c8171b6684c9b524d57f624cee0
     steps:
       - name: Check out the pinned MicroPython source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Only the recorded MicroPython revision is needed, not its submodules.
           submodules: true
+          persist-credentials: false
 
       - name: Set up host Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
+
+      - name: Verify native handoff regression cases on the hosted runner
+        run: python3 -B -m unittest discover -s tool/ci -p 'native_handoff_test.py' -v
 
       - name: Install build tools
         run: |
@@ -79,11 +99,15 @@ jobs:
         continue-on-error: true
         env:
           QFLI_OHOS_ABI: arm64-v8a
-        run: bash native/tools/ci_ohos_build.sh
+        run: |
+          bash native/tools/ci_ohos_build.sh
+          python3 -B tool/ci/native_handoff.py capture native/build/ci-artifacts/ohos-arm64-v8a arm64-v8a
+          python3 -B tool/ci/native_handoff.py verify native/build/ci-artifacts/ohos-arm64-v8a arm64-v8a
 
       - name: Upload arm64-v8a library and evidence
+        id: arm64-artifact
         if: steps.arm64.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: native-ohos-arm64-v8a
           path: native/build/ci-artifacts/ohos-arm64-v8a/
@@ -95,11 +119,14 @@ jobs:
         continue-on-error: true
         env:
           QFLI_OHOS_ABI: x86_64
-        run: bash native/tools/ci_ohos_build.sh
+        run: |
+          bash native/tools/ci_ohos_build.sh
+          python3 -B tool/ci/native_handoff.py capture native/build/ci-artifacts/ohos-x86_64 x86_64
+          python3 -B tool/ci/native_handoff.py verify native/build/ci-artifacts/ohos-x86_64 x86_64
 
       - name: Upload x86_64 library and evidence
         if: steps.x86_64.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: native-ohos-x86_64
           path: native/build/ci-artifacts/ohos-x86_64/

@@ -1,5 +1,9 @@
 # Frontend Development Guidelines
 
+> Execution policy: follow [Portable Workspace](../guides/portable-workspace.md).
+> Commands below are GitHub-hosted runner recipes. Do not execute builds, tests,
+> analyzers, SDK setup, dependency installs or device operations on this PC.
+
 `qfli_python` supplies a Python StudioProfile, tools, runner and startup handoff
 to shared Flutter `qfli_studio_core`. Generic editor/navigation, stores, terminals,
 theme and curriculum assets belong to that package.

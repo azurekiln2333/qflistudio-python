@@ -7,3 +7,9 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/spec/cli/backend/directory-structure.md for details.
 .trellis/workspace/*/journal-*.md merge=union
+
+# CI scripts run under bash on every hosted runner, including Windows.
+# A CRLF checkout would break them.
+tool/ci/** text eol=lf
+.github/actions/** text eol=lf
+.github/workflows/** text eol=lf

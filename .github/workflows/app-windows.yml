@@ -1,0 +1,456 @@
+name: App Windows package
+
+on:
+  push:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "windows/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-windows.yml"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "windows/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-windows.yml"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  windows:
+    name: Windows x64 installer and zip
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      RELEASE_DIR: build/windows/x64/runner/Release
+      CMAKE_BUILD_DIR: build/windows/x64
+      APP_EXE: qfli_python.exe
+      FFI_DLL: qfli_py_ffi.dll
+      SIGNING_STATE: "unsigned (Windows SmartScreen will warn)"
+      QFLI_CI_LOG_DIR: build/reports/app-windows
+    steps:
+      - name: Check out app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Set up Flutter and shared core
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: windows
+
+      - name: Build Windows release
+        run: |
+          flutter config --enable-windows-desktop
+          # The Visual Studio generator compiles the runner and the FFI plugin with MSVC.
+          bash tool/ci/run_logged.sh "flutter build windows" flutter build windows --release
+          if [ ! -s "$RELEASE_DIR/$APP_EXE" ]; then
+            echo "::error::flutter build windows produced no $RELEASE_DIR/$APP_EXE"
+            exit 1
+          fi
+
+      - name: Locate MSVC inspection tools and runtime
+        run: |
+          temp="$(cygpath -m "$RUNNER_TEMP")"
+          # vswhere has one fixed location on every Visual Studio 2017+ machine.
+          vswhere="/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe"
+          if [ ! -f "$vswhere" ]; then
+            echo "::error::vswhere.exe is missing from the Visual Studio Installer directory"
+            exit 1
+          fi
+          vs_property() {
+            "$vswhere" -latest -products '*' \
+              -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 \
+              -property "$1" | tr -d '\r' | sed -n '1p'
+          }
+          vs_install="$(vs_property installationPath || true)"
+          if [ -z "$vs_install" ]; then
+            echo "::error::vswhere found no Visual Studio with the x64 C++ tools"
+            exit 1
+          fi
+          vs_root="$(cygpath -m "$vs_install")"
+          defaults_dir="$vs_root/VC/Auxiliary/Build"
+
+          if [ ! -f "$defaults_dir/Microsoft.VCToolsVersion.default.txt" ]; then
+            echo "::error::Microsoft.VCToolsVersion.default.txt is missing from $defaults_dir"
+            exit 1
+          fi
+          tools_version="$(tr -d '\r\n ' < "$defaults_dir/Microsoft.VCToolsVersion.default.txt")"
+          dumpbin="$vs_root/VC/Tools/MSVC/$tools_version/bin/Hostx64/x64/dumpbin.exe"
+          if [ ! -f "$dumpbin" ]; then
+            echo "::error::dumpbin.exe is missing from MSVC toolset $tools_version"
+            exit 1
+          fi
+
+          # Flutter does not bundle the MSVC runtime. Take it from the redistributable
+          # directory of this Visual Studio; prefer its default version.
+          redist_default=""
+          if [ -f "$defaults_dir/Microsoft.VCRedistVersion.default.txt" ]; then
+            redist_default="$(tr -d '\r\n ' < "$defaults_dir/Microsoft.VCRedistVersion.default.txt")"
+          fi
+          crt_dir=""
+          for candidate in \
+            "$vs_root/VC/Redist/MSVC/$redist_default"/x64/Microsoft.VC*.CRT \
+            "$vs_root"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT; do
+            if [ -f "$candidate/msvcp140.dll" ] && [ -f "$candidate/vcruntime140.dll" ] \
+              && [ -f "$candidate/vcruntime140_1.dll" ]; then
+              crt_dir="$candidate"
+              break
+            fi
+          done
+          if [ -z "$crt_dir" ]; then
+            echo "::error::No x64 Microsoft.VC*.CRT directory with msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll under $vs_root/VC/Redist/MSVC"
+            exit 1
+          fi
+          redist_version="$(basename "$(dirname "$(dirname "$crt_dir")")")"
+
+          # Read the compiler and CMake that the build really used from its CMake tree.
+          cache="$CMAKE_BUILD_DIR/CMakeCache.txt"
+          compiler_version="$(cat "$CMAKE_BUILD_DIR"/CMakeFiles/*/CMakeCCompiler.cmake \
+            "$CMAKE_BUILD_DIR"/CMakeFiles/*/CMakeCXXCompiler.cmake 2>/dev/null \
+            | sed -n 's/^set(CMAKE_C\(XX\)\{0,1\}_COMPILER_VERSION "\([^"]*\)").*/\2/p' | sed -n '1p' || true)"
+          cmake_command=""
+          generator=""
+          if [ -f "$cache" ]; then
+            cmake_command="$(sed -n 's/^CMAKE_COMMAND:INTERNAL=//p' "$cache" | tr -d '\r' | sed -n '1p')"
+            generator="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "$cache" | tr -d '\r' | sed -n '1p')"
+          fi
+          cmake_version=""
+          if [ -n "$cmake_command" ] && [ -f "$cmake_command" ]; then
+            cmake_version="$("$cmake_command" --version | tr -d '\r' | sed -n '1p')"
+          fi
+          if [ -z "$compiler_version" ] || [ -z "$cmake_version" ] || [ -z "$generator" ]; then
+            echo "::warning::Could not read every toolchain version from $CMAKE_BUILD_DIR; BUILD_INFO.txt records unknown"
+          fi
+
+          {
+            echo "visual_studio=$(vs_property displayName || true) $(vs_property catalog_productDisplayVersion || true)"
+            echo "msvc_compiler=${compiler_version:-unknown}"
+            echo "msvc_default_toolset=$tools_version"
+            echo "cmake=${cmake_version:-unknown}"
+            echo "cmake_generator=${generator:-unknown}"
+          } > "$temp/windows-build-info.txt"
+          cat "$temp/windows-build-info.txt"
+          {
+            echo "DUMPBIN=$dumpbin"
+            echo "VC_CRT_DIR=$crt_dir"
+            echo "VC_REDIST_VERSION=$redist_version"
+          } >> "$GITHUB_ENV"
+
+      - name: Inspect release directory and native library
+        run: |
+          temp="$(cygpath -m "$RUNNER_TEMP")"
+          failed=0
+          for item in "$APP_EXE" flutter_windows.dll "$FFI_DLL" data/app.so data/icudtl.dat \
+            data/flutter_assets/assets/app_icon.png \
+            data/flutter_assets/assets/python_stdlib/manifest.json; do
+            if [ -s "$RELEASE_DIR/$item" ]; then
+              echo "PASS $item"
+            else
+              echo "::error::Release directory is missing $item"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            ls -la "$RELEASE_DIR" || true
+            exit 1
+          fi
+
+          # dumpbin accepts dash switches; Git Bash would rewrite slash switches as paths.
+          for binary in "$APP_EXE" flutter_windows.dll "$FFI_DLL"; do
+            report="$temp/pe-headers-$binary.txt"
+            "$DUMPBIN" -nologo -headers "$RELEASE_DIR/$binary" | tr -d '\r' > "$report"
+            if grep -q '8664 machine (x64)' "$report"; then
+              echo "PASS $binary is an x64 PE image"
+            else
+              sed -n '1,20p' "$report"
+              echo "::error::$binary is not an x64 PE image"
+              failed=1
+            fi
+          done
+
+          # lib/python_ffi.dart and lib/python_debugger_ffi.dart look these symbols up.
+          exports="$temp/ffi-exports.txt"
+          "$DUMPBIN" -nologo -exports "$RELEASE_DIR/$FFI_DLL" | tr -d '\r' > "$exports"
+          for symbol in qfli_py_execute_into qfli_py_cancel_create qfli_py_cancel_request \
+            qfli_py_cancel_free qfli_py_result_free qfli_py_version \
+            qfli_py_debug_capabilities qfli_py_debug_execute_into; do
+            if grep -Eq "[[:space:]]$symbol([[:space:]]|\$)" "$exports"; then
+              echo "PASS $FFI_DLL exports $symbol"
+            else
+              echo "::error::$FFI_DLL does not export $symbol"
+              failed=1
+            fi
+          done
+
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          echo "windows_inspection=release files, x64 PE machine and $FFI_DLL exports checked" \
+            >> "$temp/windows-build-info.txt"
+
+      - name: Assemble package directory with the MSVC runtime
+        run: |
+          temp="$(cygpath -m "$RUNNER_TEMP")"
+          version="$(bash tool/ci/app_version.sh)"
+          package_base="QFLIPyFlow-$version-windows-x64"
+          work="$temp/package"
+          package_dir="$work/$package_base"
+          rm -rf "$work"
+          mkdir -p "$package_dir"
+          cp -R "$RELEASE_DIR/." "$package_dir/"
+          # Keep licenses inside both the portable archive and installed app.
+          cp LICENSE "$package_dir/LICENSE"
+          cp native/LICENSE-MicroPython "$package_dir/LICENSE-MicroPython"
+
+          # The install step also copies static plugin archives next to the exe.
+          for leftover in "$package_dir"/*.lib "$package_dir"/*.exp "$package_dir"/*.pdb "$package_dir"/*.ilk; do
+            if [ -e "$leftover" ]; then
+              echo "Dropping link-time file $(basename "$leftover")"
+              rm -f "$leftover"
+            fi
+          done
+
+          # The zip and the installer both start on a PC without the VC++ redistributable.
+          for runtime in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "$VC_CRT_DIR/$runtime" "$package_dir/$runtime"
+          done
+
+          # Every MSVC runtime DLL that a packaged binary imports must be in the package.
+          failed=0
+          for binary in "$package_dir"/*.exe "$package_dir"/*.dll; do
+            dependents="$temp/pe-dependents.txt"
+            "$DUMPBIN" -nologo -dependents "$binary" | tr -d '\r' > "$dependents"
+            while IFS= read -r dependency; do
+              case "${dependency,,}" in
+                msvcp*|vcruntime*|concrt*|vccorlib*|vcomp*)
+                  if [ -f "$package_dir/$dependency" ]; then
+                    echo "PASS $(basename "$binary") -> $dependency"
+                  else
+                    echo "::error::$(basename "$binary") imports $dependency, which is not in the package"
+                    failed=1
+                  fi
+                  ;;
+              esac
+            done < <(sed -n 's/^[[:space:]]*\([A-Za-z0-9_.-]*\.[Dd][Ll][Ll]\)[[:space:]]*$/\1/p' "$dependents")
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+          ls -la "$package_dir"
+          echo "vc_runtime=bundled msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll from Visual Studio redistributable $VC_REDIST_VERSION" \
+            >> "$temp/windows-build-info.txt"
+          {
+            echo "PACKAGE_BASE=$package_base"
+            echo "PACKAGE_WORK=$work"
+          } >> "$GITHUB_ENV"
+
+      - name: Create portable zip
+        run: |
+          seven_zip="$(command -v 7z || true)"
+          if [ -z "$seven_zip" ] && [ -f "/c/Program Files/7-Zip/7z.exe" ]; then
+            seven_zip="/c/Program Files/7-Zip/7z.exe"
+          fi
+          if [ -z "$seven_zip" ]; then
+            echo "::error::7z is not available on this runner"
+            exit 1
+          fi
+          # Archive from the parent directory: the zip unpacks into one top-level directory.
+          cd "$PACKAGE_WORK"
+          "$seven_zip" a -tzip -mx=9 "$PACKAGE_BASE.zip" "$PACKAGE_BASE"
+          "$seven_zip" t "$PACKAGE_BASE.zip"
+          "$seven_zip" l -slt "$PACKAGE_BASE.zip" | tr -d '\r' \
+            | sed -n 's/^Path = //p' | tr '\\' '/' > zip-entries.txt
+          echo "seven_zip=$("$seven_zip" i | tr -d '\r' | sed -n '/^7-Zip/p' | sed -n '1p')" \
+            >> "$(cygpath -m "$RUNNER_TEMP")/windows-build-info.txt"
+
+      - name: Build installer with Inno Setup
+        env:
+          # ISCC takes /D switches. Git Bash must not rewrite them as paths.
+          MSYS_NO_PATHCONV: "1"
+          MSYS2_ARG_CONV_EXCL: "*"
+        run: |
+          temp="$(cygpath -m "$RUNNER_TEMP")"
+          find_iscc() {
+            iscc="$(command -v iscc.exe || true)"
+            for candidate in "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
+              if [ -z "$iscc" ] && [ -f "$candidate" ]; then
+                iscc="$candidate"
+              fi
+            done
+          }
+          find_iscc
+          if [ -z "$iscc" ]; then
+            bash tool/ci/run_logged.sh "choco install innosetup" choco install innosetup --no-progress -y
+            find_iscc
+          fi
+          if [ -z "$iscc" ]; then
+            echo "::error::ISCC.exe is not available and Chocolatey did not install Inno Setup 6"
+            exit 1
+          fi
+          echo "Using $iscc"
+
+          version="$(bash tool/ci/app_version.sh)"
+          bash tool/ci/run_logged.sh "Inno Setup compile" "$iscc" \
+            "/DAppVersion=$version" \
+            "/DSourceDir=$(cygpath -w "$PACKAGE_WORK/$PACKAGE_BASE")" \
+            "/DOutputDir=$(cygpath -w "$PACKAGE_WORK")" \
+            "/DOutputBaseFilename=$PACKAGE_BASE-setup" \
+            "$(cygpath -aw windows/installer/qfli_python.iss)" | tee "$temp/iscc.log"
+          if [ ! -s "$PACKAGE_WORK/$PACKAGE_BASE-setup.exe" ]; then
+            echo "::error::Inno Setup produced no $PACKAGE_BASE-setup.exe"
+            exit 1
+          fi
+          inno_version="$(tr -d '\r' < "$temp/iscc.log" | sed -n 's/^Compiler engine version: //p' | sed -n '1p')"
+          if [ -z "$inno_version" ]; then
+            echo "::warning::ISCC printed no compiler engine version; BUILD_INFO.txt records unknown"
+          fi
+          echo "inno_setup=${inno_version:-unknown}" >> "$temp/windows-build-info.txt"
+
+      - name: Inspect portable zip and installer
+        run: |
+          failed=0
+          entries="$PACKAGE_WORK/zip-entries.txt"
+          for item in "$APP_EXE" flutter_windows.dll "$FFI_DLL" msvcp140.dll vcruntime140.dll \
+            vcruntime140_1.dll data/app.so data/icudtl.dat \
+            data/flutter_assets/assets/python_stdlib/manifest.json; do
+            if grep -Fxq "$PACKAGE_BASE/$item" "$entries"; then
+              echo "PASS zip holds $PACKAGE_BASE/$item"
+            else
+              echo "::error::Portable zip is missing $PACKAGE_BASE/$item"
+              failed=1
+            fi
+          done
+
+          setup="$PACKAGE_WORK/$PACKAGE_BASE-setup.exe"
+          setup_bytes="$(wc -c < "$setup" | tr -d '[:space:]')"
+          if [ "$setup_bytes" -gt 5242880 ]; then
+            echo "PASS installer is $setup_bytes bytes"
+          else
+            echo "::error::Installer is only $setup_bytes bytes; expected more than 5 MiB"
+            failed=1
+          fi
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Install silently and inspect installed files
+        # A dialog would block a silent install forever; bound the step instead.
+        timeout-minutes: 10
+        env:
+          # Setup takes /VERYSILENT style switches. Git Bash must not rewrite them as paths.
+          MSYS_NO_PATHCONV: "1"
+          MSYS2_ARG_CONV_EXCL: "*"
+        run: |
+          temp="$(cygpath -m "$RUNNER_TEMP")"
+          install_dir="$temp/install-check"
+          install_log="$temp/setup-install.txt"
+          rm -rf "$install_dir"
+          # skipifsilent on the [Run] entry keeps the app from starting.
+          status=0
+          "$PACKAGE_WORK/$PACKAGE_BASE-setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART \
+            /CURRENTUSER /SP- "/DIR=$(cygpath -w "$install_dir")" \
+            "/LOG=$(cygpath -w "$install_log")" || status=$?
+          if [ "$status" -ne 0 ]; then
+            if [ -f "$install_log" ]; then
+              tail -n 40 "$install_log" | tr -d '\r'
+            fi
+            echo "::error::Silent install exited with status $status"
+            exit 1
+          fi
+
+          failed=0
+          for item in "$APP_EXE" flutter_windows.dll "$FFI_DLL" msvcp140.dll vcruntime140.dll \
+            vcruntime140_1.dll data/app.so data/icudtl.dat \
+            data/flutter_assets/assets/python_stdlib/manifest.json unins000.exe; do
+            if [ -s "$install_dir/$item" ]; then
+              echo "PASS installed $item"
+            else
+              echo "::error::Silent install did not write $item"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            ls -la "$install_dir" || true
+            exit 1
+          fi
+          echo "installer_inspection=silent per-user install wrote the app, the runtime DLLs and the uninstaller; the app was not started" \
+            >> "$temp/windows-build-info.txt"
+
+      - name: Stage Windows artifact
+        run: |
+          QFLI_SIGNING="$SIGNING_STATE" \
+            QFLI_BUILD_INFO_EXTRA="$(cygpath -m "$RUNNER_TEMP")/windows-build-info.txt" \
+            bash tool/ci/stage_artifact.sh windows \
+            "$PACKAGE_WORK/$PACKAGE_BASE-setup.exe" "$PACKAGE_WORK/$PACKAGE_BASE.zip"
+
+      - name: Upload Windows packages
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-windows
+          # Upload paths are relative to the workspace, not the app checkout.
+          path: qfli_python/build/ci-artifacts/app-windows/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record Windows package-step conclusion
+        if: always()
+        env:
+          PACKAGE_CONCLUSION: ${{ job.status }}
+        run: bash tool/ci/package_conclusion.sh windows "$PACKAGE_CONCLUSION"
+
+      - name: Upload Windows inspection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-windows-evidence
+          path: qfli_python/build/reports/app-windows/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize Windows artifact
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          {
+            echo "### Windows x64 installer and portable zip"
+            echo
+            echo "[Download app-windows]($ARTIFACT_URL)"
+            echo
+            echo "Contents: $PACKAGE_BASE-setup.exe, $PACKAGE_BASE.zip, BUILD_INFO.txt, SHA256SUMS and licenses."
+            echo
+            echo "Signing: $SIGNING_STATE. MSVC runtime: msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll are bundled from redistributable $VC_REDIST_VERSION."
+            echo
+            echo 'Retention: 14 days. The installer is per-user by default and needs Windows 10 or later.'
+            echo 'Validation: release files, x64 PE machine, FFI exports, MSVC runtime imports, zip listing and a silent install. The app was not launched or tested on Windows.'
+          } >> "$GITHUB_STEP_SUMMARY"

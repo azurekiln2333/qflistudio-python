@@ -1,0 +1,403 @@
+name: App OHOS package
+
+on:
+  push:
+    paths:
+      - ".gitmodules"
+      - ".github/workflows/native-ohos.yml"
+      - ".github/actions/setup-ohos/**"
+      - "tool/python_native_provenance.py"
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "ohos/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-ohos.yml"
+  pull_request:
+    paths:
+      - ".gitmodules"
+      - ".github/workflows/native-ohos.yml"
+      - ".github/actions/setup-ohos/**"
+      - "tool/python_native_provenance.py"
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "ohos/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-ohos.yml"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ohos-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  # Local reusable workflow runs from this candidate commit, including its first
+  # branch push. No workflow_run/default-branch bootstrap or cross-run polling.
+  native:
+    uses: ./.github/workflows/native-ohos.yml
+
+  ohos:
+    needs: native
+    name: OHOS unsigned HAP
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      OHOS_TOOLS_VERSION: "26.0.0.821"
+      OHOS_API_LEVEL: "26"
+      OHOS_ABI: arm64-v8a
+      APP_ID: com.azurekiln.qfli.pyflow
+      RUNTIME_LIBRARY: ohos/entry/libs/arm64-v8a/libqfli_py.so
+      HAP_PATH: build/ohos/hap/entry-default-unsigned.hap
+      SIGNING_STATE: "unsigned (sign with your own HarmonyOS certificate and profile before installing)"
+      QFLI_CI_LOG_DIR: build/reports/app-ohos
+    steps:
+      - name: Check out app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Download this run's verified native output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.native.outputs.arm64-artifact-id }}
+          path: ${{ runner.temp }}/native-ohos
+          merge-multiple: true
+          digest-mismatch: error
+
+      - name: Verify exact-source native handoff and stage runtime
+        run: |
+          python3 -B tool/ci/native_handoff.py verify "$RUNNER_TEMP/native-ohos" "$OHOS_ABI"
+          mkdir -p "$(dirname "$RUNTIME_LIBRARY")"
+          # Overwrite only on this ephemeral runner; keep the tracked recovery SO locally.
+          cp "$RUNNER_TEMP/native-ohos/libqfli_py.so" "$RUNTIME_LIBRARY"
+          cmp "$RUNNER_TEMP/native-ohos/libqfli_py.so" "$RUNTIME_LIBRARY"
+          echo "QFLI_NATIVE_HANDOFF=$RUNNER_TEMP/native-ohos/SOURCE_HANDOFF.json" >> "$GITHUB_ENV"
+
+      # The Flutter OHOS tool resolves a HarmonyOS SDK during flutter pub get.
+      # The tools therefore go in before the shared setup, which runs pub get.
+      - name: Install the command-line tools prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgl1-mesa-dev
+
+      # Local copy of ErBWs/setup-ohos (MIT) at 4dbb630, minus its Node 20 cache step.
+      # It downloads a third-party tool redistribution. The job holds no secret and a read-only token.
+      - name: Install HarmonyOS command-line tools
+        id: ohos-tools
+        uses: ./qfli_python/.github/actions/setup-ohos
+        with:
+          version: ${{ env.OHOS_TOOLS_VERSION }}
+
+      - name: Verify command-line tools layout and API level
+        env:
+          TOOLS_SDK_VERSION: ${{ steps.ohos-tools.outputs.sdk-version }}
+          TOOLS_API_VERSION: ${{ steps.ohos-tools.outputs.api-version }}
+        run: |
+          # The project targets SDK 26.0.0. Another API level is another toolchain.
+          if [ "$TOOLS_API_VERSION" != "$OHOS_API_LEVEL" ]; then
+            echo "::error::setup-ohos reported API level '$TOOLS_API_VERSION', expected $OHOS_API_LEVEL"
+            exit 1
+          fi
+          if [ -z "${HOS_SDK_HOME:-}" ] || [ ! -d "$HOS_SDK_HOME" ]; then
+            echo "::error::setup-ohos exported no usable HOS_SDK_HOME ('${HOS_SDK_HOME:-}')"
+            exit 1
+          fi
+          tools_home="$(dirname "$HOS_SDK_HOME")"
+          echo "HOS_SDK_HOME=$HOS_SDK_HOME"
+          ls -la "$HOS_SDK_HOME" "$tools_home" "$tools_home/bin" || true
+
+          # The Flutter OHOS tool accepts an SDK only when a child directory holds
+          # sdk-pkg.json with data.apiVersion as a numeric string.
+          sdk_pkg="$HOS_SDK_HOME/default/sdk-pkg.json"
+          if [ ! -f "$sdk_pkg" ]; then
+            echo "::error::Missing $sdk_pkg. The Flutter OHOS tool would find no HarmonyOS SDK."
+            exit 1
+          fi
+          cat "$sdk_pkg"
+          sdk_pkg_version="$(python3 - "$sdk_pkg" "$OHOS_API_LEVEL" <<'PY'
+          import json
+          import sys
+
+          data = json.load(open(sys.argv[1], encoding='utf-8-sig')).get('data', {})
+          api = data.get('apiVersion')
+          if not isinstance(api, str) or api != sys.argv[2]:
+              print(f'::error::sdk-pkg.json data.apiVersion is {api!r}, expected the string {sys.argv[2]!r}', file=sys.stderr)
+              raise SystemExit(1)
+          print(data.get('version', 'unknown'))
+          PY
+          )"
+
+          failed=0
+          if [ ! -d "$HOS_SDK_HOME/default/openharmony/toolchains" ]; then
+            echo "::error::Missing $HOS_SDK_HOME/default/openharmony/toolchains"
+            failed=1
+          fi
+          # On Linux the Flutter OHOS tool expects node at <sdk>/../tool/node.
+          if [ ! -x "$tools_home/tool/node/bin/node" ]; then
+            echo "::error::Missing $tools_home/tool/node/bin/node"
+            failed=1
+          fi
+          # ohos/ tracks no hvigor wrapper. The build runs npm and hvigorw from
+          # PATH, and hvigor installs packages with ohpm.
+          for tool in node npm ohpm hvigorw; do
+            if location="$(command -v "$tool")"; then
+              echo "$tool -> $location"
+            else
+              echo "::error::$tool is not on PATH after setup-ohos"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+          probe() {
+            # A version probe is evidence, not a gate. Presence is checked above.
+            # Output goes to a file: a leftover daemon cannot hold a pipe open.
+            local output="$RUNNER_TEMP/ohos-probe.txt"
+            if (cd "$RUNNER_TEMP" && timeout -k 10 120 "$@") > "$output" 2>&1 < /dev/null; then
+              # sed reads its whole input, so no earlier command sees a closed pipe.
+              tr -d '\r' < "$output" | sed 's/\x1b\[[0-9;]*m//g' | sed -n '/[0-9]/p' | sed -n '1p'
+            else
+              echo "::warning::Version probe '$*' failed" >&2
+              echo unknown
+            fi
+          }
+          node_version="$(probe node --version)"
+          npm_version="$(probe npm --version)"
+          ohpm_version="$(probe ohpm --version)"
+          hvigor_version="$(probe hvigorw --version)"
+          {
+            echo "ohos_tools_source=ErBWs/ohos-sdk release, a third-party redistribution of the HarmonyOS command-line tools"
+            echo "setup_ohos_action=local copy of ErBWs/setup-ohos@4dbb63025116eb6165ceac58a4bf47cbdc5ac721"
+            echo "ohos_command_line_tools=$OHOS_TOOLS_VERSION"
+            echo "ohos_sdk_version=$TOOLS_SDK_VERSION"
+            echo "ohos_api_version=$TOOLS_API_VERSION"
+            echo "ohos_sdk_pkg_version=$sdk_pkg_version"
+            echo "node=${node_version:-unknown}"
+            echo "npm=${npm_version:-unknown}"
+            echo "ohpm=${ohpm_version:-unknown}"
+            echo "hvigor=${hvigor_version:-unknown}"
+          } | tee "$RUNNER_TEMP/ohos-build-info.txt"
+
+          # Hvigor reads the SDK location from DEVECO_SDK_HOME. The Flutter OHOS
+          # tool checks the same variable before HOS_SDK_HOME.
+          if [ -z "${DEVECO_SDK_HOME:-}" ]; then
+            echo "DEVECO_SDK_HOME=$HOS_SDK_HOME" >> "$GITHUB_ENV"
+          fi
+          echo "PASS command-line tools layout and API level $TOOLS_API_VERSION"
+
+      - name: OHOS channel behavior with SDK compiler and platform doubles
+        run: |
+          node native/tests/ohos_channel_test.cjs
+          node tool/test_python_offline_platform.cjs
+
+      - name: Set up Flutter and shared core
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: ohos
+
+      - name: Remove local signing from the runner's build profile
+        run: |
+          # Defense in depth: the tracked profile is unsigned. Never print signing material.
+          python3 tool/ci/strip_ohos_signing.py ohos/build-profile.json5
+          git --no-pager diff --stat -- ohos/build-profile.json5
+
+      - name: Build unsigned release HAP
+        run: |
+          bash tool/ci/run_logged.sh "flutter build hap" \
+            flutter build hap --release --target-platform ohos-arm64 --no-codesign
+          if [ ! -s "$HAP_PATH" ]; then
+            # find fails on a missing directory. That must not hide the error below.
+            found="$(find build/ohos ohos/entry/build -name '*.hap' 2> /dev/null | tr '\n' ' ' || true)"
+            echo "::error::flutter build hap produced no $HAP_PATH. HAP files found: ${found:-none}"
+            exit 1
+          fi
+          # No signing material exists on the runner, so no signed HAP can exist.
+          signed="$(find build/ohos ohos/entry/build -name '*-signed.hap' 2> /dev/null | tr '\n' ' ' || true)"
+          if [ -n "$signed" ]; then
+            echo "::error::Unexpected signed HAP on a runner without signing material: $signed"
+            exit 1
+          fi
+
+      - name: Show hvigor logs after a failed build
+        if: failure()
+        run: |
+          for log in ohos/.hvigor/outputs/build-logs/*.log; do
+            if [ -f "$log" ]; then
+              echo "::group::$log (last 200 lines)"
+              tail -n 200 "$log"
+              echo "::endgroup::"
+            fi
+          done
+
+      - name: Inspect HAP entries, bundle name and libraries
+        run: |
+          python3 - "$HAP_PATH" "$OHOS_ABI" "$APP_ID" "$RUNTIME_LIBRARY" "$RUNNER_TEMP/hap-inspection.txt" <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import sys
+          import zipfile
+
+          hap, abi, app_id, tracked_runtime, report = sys.argv[1:6]
+
+
+          def fail(message):
+              print(f'::error::{message}')
+              raise SystemExit(1)
+
+
+          if not zipfile.is_zipfile(hap):
+              fail(f'{hap} is not a ZIP archive')
+          with zipfile.ZipFile(hap) as archive:
+              damaged = archive.testzip()
+              if damaged:
+                  fail(f'HAP entry fails its CRC check: {damaged}')
+              names = set(archive.namelist())
+              libraries = [f'libs/{abi}/{name}' for name in ('libqfli_py.so', 'libflutter.so', 'libapp.so')]
+              required = ['module.json'] + libraries
+              missing = [name for name in required if name not in names or archive.getinfo(name).file_size == 0]
+              if missing:
+                  fail(f'HAP lacks a non-empty {", ".join(missing)}')
+              for name in required:
+                  print(f'PASS {name} ({archive.getinfo(name).file_size} bytes)')
+
+              abis = sorted({name.split('/')[1] for name in names if name.startswith('libs/') and name.count('/') >= 2})
+              if abis != [abi]:
+                  fail(f'HAP ABI set is {abis}, expected only {abi}')
+              for name in libraries:
+                  header = archive.read(name)[:20]
+                  machine = int.from_bytes(header[18:20], 'little')
+                  if header[:4] != b'\x7fELF' or header[4] != 2 or machine != 183:
+                      fail(f'{name} is not a 64-bit AArch64 ELF library')
+
+              module = json.loads(archive.read('module.json'))
+              bundle = module.get('app', {}).get('bundleName')
+              if bundle != app_id:
+                  fail(f'HAP bundle name is {bundle!r}, expected {app_id}')
+              packaged_runtime = hashlib.sha256(archive.read(libraries[0])).hexdigest()
+
+          # A stripped library may differ bytewise. Require identical loadable ELF
+          # segments, not a filename or a waived digest mismatch.
+          staged_bytes = pathlib.Path(tracked_runtime).read_bytes()
+          with zipfile.ZipFile(hap) as archive:
+              packaged_bytes = archive.read(libraries[0])
+
+          def load_segments(data):
+              import struct
+              offset = struct.unpack_from('<Q', data, 32)[0]
+              entry_size, count = struct.unpack_from('<HH', data, 54)
+              segments = []
+              for index in range(count):
+                  values = struct.unpack_from('<IIQQQQQQ', data, offset + index * entry_size)
+                  kind, flags, file_offset, virtual, physical, file_size, memory_size, alignment = values
+                  if kind == 1:
+                      payload = bytearray(data[file_offset:file_offset + file_size])
+                      if len(payload) != file_size:
+                          fail('Truncated ELF LOAD segment')
+                      # strip can relocate/remove the non-loadable section table.
+                      if file_offset == 0:
+                          payload[40:48] = bytes(8)
+                          payload[58:64] = bytes(6)
+                      segments.append((flags, file_offset, virtual, physical, file_size,
+                                       memory_size, alignment, hashlib.sha256(payload).hexdigest()))
+              if not segments:
+                  fail('ELF contains no loadable segments')
+              return segments
+
+          if load_segments(staged_bytes) != load_segments(packaged_bytes):
+              fail('Packaged runtime loadable segments differ from the verified native artifact')
+          tracked_digest = hashlib.sha256(staged_bytes).hexdigest()
+          facts = [
+              f'hap_bundle={bundle}',
+              f'hap_abis={" ".join(abis)}',
+              f'hap_entries={len(names)}',
+              f'hap_libqfli_py_sha256={packaged_runtime}',
+              f'hap_libqfli_py_equals_staged={"yes" if packaged_runtime == tracked_digest else "no"}',
+              'hap_libqfli_py_load_segments=identical to same-run verified native artifact',
+          ]
+          pathlib.Path(report).write_text('\n'.join(facts) + '\n', encoding='utf-8')
+          print('\n'.join(facts))
+          print('PASS HAP entries, bundle name, ABI set and AArch64 libraries')
+          PY
+
+      - name: Stage OHOS artifact
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          package_name="QFLIPyFlow-$version-ohos-arm64-unsigned.hap"
+          mkdir -p "$RUNNER_TEMP/package"
+          cp "$HAP_PATH" "$RUNNER_TEMP/package/$package_name"
+          extra="$RUNNER_TEMP/ohos-toolchain.txt"
+          cat "$RUNNER_TEMP/ohos-build-info.txt" "$RUNNER_TEMP/hap-inspection.txt" > "$extra"
+          QFLI_SIGNING="$SIGNING_STATE" QFLI_BUILD_INFO_EXTRA="$extra" \
+            bash tool/ci/stage_artifact.sh ohos "$RUNNER_TEMP/package/$package_name"
+          echo "PACKAGE_NAME=$package_name" >> "$GITHUB_ENV"
+
+      - name: Upload OHOS package
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-ohos
+          # Upload paths are relative to the workspace, not the app checkout.
+          path: qfli_python/build/ci-artifacts/app-ohos/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record OHOS package-step conclusion
+        if: always()
+        env:
+          PACKAGE_CONCLUSION: ${{ job.status }}
+        run: bash tool/ci/package_conclusion.sh ohos "$PACKAGE_CONCLUSION"
+
+      - name: Upload OHOS inspection and handoff evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-ohos-evidence
+          path: qfli_python/build/reports/app-ohos/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize OHOS artifact
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          {
+            echo "### OHOS unsigned release HAP"
+            echo
+            echo "[Download app-ohos]($ARTIFACT_URL)"
+            echo
+            echo "Contents: $PACKAGE_NAME, BUILD_INFO.txt, SHA256SUMS and licenses."
+            echo
+            echo "ABI: $OHOS_ABI. Signing: $SIGNING_STATE."
+            echo 'A device rejects this HAP until it is signed.'
+            echo
+            echo "Tools: HarmonyOS command-line tools $OHOS_TOOLS_VERSION from the ErBWs/ohos-sdk release,"
+            echo 'a third-party redistribution. It is not an official Huawei download channel.'
+            echo
+            echo 'Retention: 14 days. This HAP is not an APP package or a store release.'
+            echo 'Validation: ZIP entries, bundle name, ABI set and AArch64 libraries. Device runtime was not tested.'
+          } >> "$GITHUB_STEP_SUMMARY"

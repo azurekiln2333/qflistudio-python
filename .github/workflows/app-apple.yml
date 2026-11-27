@@ -1,0 +1,400 @@
+name: App Apple packages
+
+on:
+  push:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "ios/**"
+      - "macos/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-apple.yml"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "ios/**"
+      - "macos/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-apple.yml"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-apple-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  apple:
+    name: ${{ matrix.title }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: ios
+            title: iOS unsigned IPA
+          - target: macos
+            title: macOS ad-hoc DMG
+    env:
+      # Use the runner's installed toolchain, without downloading or building Xcode.
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      BUNDLE_ID: com.azurekiln.qfli.pyflow
+      QFLI_CI_LOG_DIR: build/reports/app-${{ matrix.target }}
+      # native/apple/podspec.rb keeps these symbols in the app executable with -Wl,-u.
+      NATIVE_SYMBOLS: >-
+        qfli_py_run_into qfli_py_execute_into
+        qfli_py_cancel_create qfli_py_cancel_request qfli_py_cancel_free
+        qfli_py_result_free qfli_py_version
+        qfli_py_debug_capabilities qfli_py_debug_create qfli_py_debug_retain
+        qfli_py_debug_release qfli_py_debug_set_breakpoints
+        qfli_py_debug_execute_into qfli_py_debug_command
+        qfli_py_debug_poll_json qfli_py_debug_json_free
+    steps:
+      - name: Check out app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Set up Flutter and shared core
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: ${{ matrix.target }}
+
+      - name: Show Apple toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          pod --version
+
+      # The qfli_python_native pod compiles the tracked MicroPython sources during
+      # the Xcode build. No prebuilt native library is needed before this step.
+      - name: Build iOS release app
+        if: matrix.target == 'ios'
+        run: |
+          bash tool/ci/run_logged.sh "flutter build ios" \
+            flutter build ios --release --no-codesign
+
+      - name: Inspect iOS app
+        if: matrix.target == 'ios'
+        run: |
+          app="build/ios/iphoneos/Runner.app"
+          if [ ! -f "$app/Runner" ] || [ ! -f "$app/Info.plist" ]; then
+            echo "::error::flutter build ios did not produce $app"
+            exit 1
+          fi
+
+          archs="$(lipo -archs "$app/Runner")"
+          echo "Runner architectures: $archs"
+          case " $archs " in
+            *" arm64 "*) ;;
+            *)
+              echo "::error::Runner has no arm64 slice: $archs"
+              exit 1
+              ;;
+          esac
+
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+          if [ "$bundle_id" != "$BUNDLE_ID" ]; then
+            echo "::error::Bundle ID is '$bundle_id', expected $BUNDLE_ID"
+            exit 1
+          fi
+
+          for framework in Flutter App; do
+            if [ ! -f "$app/Frameworks/$framework.framework/$framework" ]; then
+              echo "::error::Runner.app is missing Frameworks/$framework.framework"
+              exit 1
+            fi
+          done
+
+          # The native runtime is a static pod linked into Runner. Dart resolves it
+          # through DynamicLibrary.process(), so Runner itself must define the symbols.
+          nm -gU "$app/Runner" > "$RUNNER_TEMP/ios-symbols.txt"
+          missing=0
+          for symbol in $NATIVE_SYMBOLS; do
+            if ! grep -Eq "[[:space:]]_$symbol\$" "$RUNNER_TEMP/ios-symbols.txt"; then
+              echo "::error::Runner does not define _$symbol"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          {
+            echo "xcode=$(xcodebuild -version | tr '\n' ' ' | sed 's/ *$//')"
+            echo "iphoneos_sdk=$(xcrun --sdk iphoneos --show-sdk-version)"
+            echo "cocoapods=$(pod --version)"
+            echo "ios_deployment_target=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")"
+            echo "architectures=$archs"
+            echo "bundle_id=$bundle_id"
+          } > "$RUNNER_TEMP/ios-toolchain.txt"
+          cat "$RUNNER_TEMP/ios-toolchain.txt"
+          echo "PASS iOS arm64 slice, bundle ID, embedded frameworks and native runtime symbols"
+
+      - name: Package and stage unsigned IPA
+        if: matrix.target == 'ios'
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          work="$RUNNER_TEMP/ipa"
+          ipa="$work/QFLIPyFlow-$version-ios-unsigned.ipa"
+          rm -rf "$work"
+          mkdir -p "$work/Payload"
+          ditto build/ios/iphoneos/Runner.app "$work/Payload/Runner.app"
+
+          # An IPA is a zip archive with the app under Payload/. -y keeps symlinks.
+          (cd "$work" && zip -qry "$(basename "$ipa")" Payload)
+          unzip -l "$ipa" > "$RUNNER_TEMP/ipa-contents.txt"
+          if ! grep -q 'Payload/Runner\.app/Info\.plist$' "$RUNNER_TEMP/ipa-contents.txt"; then
+            echo "::error::The IPA does not contain Payload/Runner.app/Info.plist"
+            exit 1
+          fi
+          ls -l "$ipa"
+
+          QFLI_SIGNING="unsigned (re-sign with your own Apple certificate and provisioning profile before installing)" \
+            QFLI_BUILD_INFO_EXTRA="$RUNNER_TEMP/ios-toolchain.txt" \
+            bash tool/ci/stage_artifact.sh ios "$ipa"
+
+      - name: Build macOS release app
+        if: matrix.target == 'macos'
+        run: |
+          flutter config --enable-macos-desktop
+          bash tool/ci/run_logged.sh "flutter build macos" flutter build macos --release
+
+      - name: Inspect macOS app
+        if: matrix.target == 'macos'
+        run: |
+          products="build/macos/Build/Products/Release"
+          app=""
+          count=0
+          for candidate in "$products"/*.app; do
+            if [ -d "$candidate" ]; then
+              app="$candidate"
+              count=$((count + 1))
+            fi
+          done
+          if [ "$count" -ne 1 ]; then
+            echo "::error::Expected exactly one .app in $products, found $count"
+            ls -la "$products" || true
+            exit 1
+          fi
+          app="$PWD/$app"
+          echo "App bundle: $app"
+
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
+          binary="$app/Contents/MacOS/$executable"
+          if [ ! -x "$binary" ]; then
+            echo "::error::The app bundle has no executable at Contents/MacOS/$executable"
+            exit 1
+          fi
+
+          archs="$(lipo -archs "$binary")"
+          echo "$executable architectures: $archs"
+          for arch in x86_64 arm64; do
+            case " $archs " in
+              *" $arch "*) ;;
+              *)
+                echo "::error::$executable has no $arch slice: $archs"
+                exit 1
+                ;;
+            esac
+          done
+
+          bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")"
+          if [ "$bundle_id" != "$BUNDLE_ID" ]; then
+            echo "::error::Bundle ID is '$bundle_id', expected $BUNDLE_ID"
+            exit 1
+          fi
+
+          for framework in FlutterMacOS App; do
+            if [ ! -d "$app/Contents/Frameworks/$framework.framework" ]; then
+              echo "::error::The app bundle is missing Contents/Frameworks/$framework.framework"
+              exit 1
+            fi
+          done
+
+          # The native runtime is a static pod linked into the executable. Dart resolves
+          # it through DynamicLibrary.process(), so each slice must define the symbols.
+          missing=0
+          for arch in x86_64 arm64; do
+            nm -gU -arch "$arch" "$binary" > "$RUNNER_TEMP/macos-symbols-$arch.txt"
+            for symbol in $NATIVE_SYMBOLS; do
+              if ! grep -Eq "[[:space:]]_$symbol\$" "$RUNNER_TEMP/macos-symbols-$arch.txt"; then
+                echo "::error::$executable ($arch) does not define _$symbol"
+                missing=1
+              fi
+            done
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          # Xcode signs the app ad hoc ("Sign to Run Locally"): the project sets
+          # CODE_SIGN_IDENTITY = "-" and no development team. The workflow keeps that
+          # signature, with its sandbox entitlement, and does not sign the app again.
+          codesign --verify --deep --strict --verbose=2 "$app"
+          signature="$(codesign -dv "$app" 2>&1)"
+          echo "$signature"
+          case "$signature" in
+            *"Signature=adhoc"*) ;;
+            *)
+              echo "::error::The app bundle is not ad-hoc signed"
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "xcode=$(xcodebuild -version | tr '\n' ' ' | sed 's/ *$//')"
+            echo "macosx_sdk=$(xcrun --sdk macosx --show-sdk-version)"
+            echo "cocoapods=$(pod --version)"
+            echo "macos_deployment_target=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app/Contents/Info.plist")"
+            echo "architectures=$archs"
+            echo "bundle_id=$bundle_id"
+          } > "$RUNNER_TEMP/macos-toolchain.txt"
+          cat "$RUNNER_TEMP/macos-toolchain.txt"
+
+          echo "MAC_APP=$app" >> "$GITHUB_ENV"
+          echo "MAC_EXECUTABLE=$executable" >> "$GITHUB_ENV"
+          echo "PASS macOS universal slices, bundle ID, embedded frameworks, native runtime symbols and ad-hoc signature"
+
+      - name: Package and stage DMG
+        if: matrix.target == 'macos'
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          app_name="$(basename "$MAC_APP")"
+          work="$RUNNER_TEMP/dmg"
+          dmg="$work/QFLIPyFlow-$version-macos-universal.dmg"
+          rm -rf "$work"
+          mkdir -p "$work/staging" "$work/mount"
+
+          # ditto keeps symlinks and extended attributes, so the signature stays valid.
+          ditto "$MAC_APP" "$work/staging/$app_name"
+          ln -s /Applications "$work/staging/Applications"
+
+          # hdiutil sometimes fails with "Resource busy" on hosted runners.
+          created=0
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "QFLIPyFlow" -srcfolder "$work/staging" \
+              -ov -format UDZO "$dmg"; then
+              created=1
+              break
+            fi
+            echo "::warning::hdiutil create attempt $attempt failed"
+            sleep $((attempt * 10))
+          done
+          if [ "$created" -ne 1 ]; then
+            echo "::error::hdiutil could not create the DMG"
+            exit 1
+          fi
+          hdiutil verify "$dmg"
+
+          # Mount the image and check its contents. The app is not launched.
+          hdiutil attach -nobrowse -readonly -mountpoint "$work/mount" "$dmg"
+          mounted_ok=1
+          if [ ! -x "$work/mount/$app_name/Contents/MacOS/$MAC_EXECUTABLE" ]; then
+            echo "::error::The DMG does not contain $app_name with its executable"
+            mounted_ok=0
+          fi
+          if [ ! -L "$work/mount/Applications" ]; then
+            echo "::error::The DMG does not contain the Applications link"
+            mounted_ok=0
+          fi
+          if ! codesign --verify --deep --strict "$work/mount/$app_name"; then
+            echo "::error::The app inside the DMG fails signature verification"
+            mounted_ok=0
+          fi
+          if ! hdiutil detach "$work/mount"; then
+            echo "::warning::hdiutil detach failed; forcing the detach"
+            hdiutil detach -force "$work/mount"
+          fi
+          if [ "$mounted_ok" -ne 1 ]; then
+            exit 1
+          fi
+          ls -l "$dmg"
+
+          QFLI_SIGNING="ad-hoc signature, not notarized (Gatekeeper will block the first launch; allow it in System Settings or remove the quarantine attribute)" \
+            QFLI_BUILD_INFO_EXTRA="$RUNNER_TEMP/macos-toolchain.txt" \
+            bash tool/ci/stage_artifact.sh macos "$dmg"
+
+      - name: Upload Apple package
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-${{ matrix.target }}
+          path: qfli_python/build/ci-artifacts/app-${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record per-platform Apple package-step conclusion
+        if: always()
+        env:
+          PLATFORM: ${{ matrix.target }}
+          PACKAGE_CONCLUSION: ${{ job.status }}
+        run: bash tool/ci/package_conclusion.sh "$PLATFORM" "$PACKAGE_CONCLUSION"
+
+      - name: Upload per-platform Apple inspection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-${{ matrix.target }}-evidence
+          path: qfli_python/build/reports/app-${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize Apple artifact
+        env:
+          TARGET: ${{ matrix.target }}
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          {
+            if [ "$TARGET" = "ios" ]; then
+              echo "### iOS unsigned IPA"
+              echo
+              echo "[Download app-ios]($ARTIFACT_URL)"
+              echo
+              echo "Contents: QFLIPyFlow-$version-ios-unsigned.ipa, BUILD_INFO.txt, SHA256SUMS and licenses."
+              echo
+              echo 'Signing: unsigned. The IPA does not install as it is. Re-sign it with your own'
+              echo 'Apple certificate and provisioning profile before installing.'
+              echo 'Retention: 14 days.'
+              echo 'Validation: arm64 slice, bundle ID, embedded frameworks and native runtime symbols.'
+            else
+              echo "### macOS universal DMG"
+              echo
+              echo "[Download app-macos]($ARTIFACT_URL)"
+              echo
+              echo "Contents: QFLIPyFlow-$version-macos-universal.dmg, BUILD_INFO.txt, SHA256SUMS and licenses."
+              echo
+              echo 'Signing: ad-hoc signature, not notarized. Gatekeeper blocks the first launch.'
+              echo 'Allow the app in System Settings > Privacy & Security, or remove the quarantine'
+              echo 'attribute: xattr -dr com.apple.quarantine /Applications/QFLIPyFlow.app'
+              echo 'Retention: 14 days.'
+              echo 'Validation: x86_64 and arm64 slices, bundle ID, embedded frameworks, native runtime'
+              echo 'symbols, ad-hoc signature and DMG contents.'
+            fi
+            echo 'The app was not launched or tested on a device.'
+          } >> "$GITHUB_STEP_SUMMARY"

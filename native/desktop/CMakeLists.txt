@@ -73,6 +73,9 @@ if(MSVC)
     set_target_properties(qfli_py_ffi PROPERTIES
         C_STANDARD 11
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    # MSVC has no <unistd.h>; msvc/ holds a shim for the MicroPython core.
+    target_include_directories(qfli_py_ffi PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/msvc")
     target_compile_definitions(qfli_py_ffi PRIVATE
         _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
     target_compile_options(qfli_py_ffi PRIVATE /W3 /utf-8)

@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend scope and build conventions"}
+{"file":".trellis/spec/backend/native-ci.md","reason":"Hosted runner, pinning, artifact and push contracts to mirror"}
+{"file":".trellis/spec/backend/android-build.md","reason":"Android NDK, Gradle and APK contracts"}
+{"file":".trellis/spec/backend/python-ffi.md","reason":"Desktop and Apple FFI packaging expectations"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Evidence and review requirements"}
+{"file":".trellis/tasks/11-17-github-app-packages/research/findings.md","reason":"Verified facts on repositories, Flutter SDK, OHOS tooling and platform projects"}

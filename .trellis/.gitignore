@@ -1,0 +1,104 @@
+# Portable top-level contract. Unknown machine/runtime files stay local.
+/*
+!/.gitignore
+!/workflow.md
+!/config.yaml
+!/scripts/
+!/spec/
+!/agents/
+!/workspace/
+!/tasks/
+
+# Helper source, specifications and runtime-agent instructions only.
+/scripts/**
+!/scripts/**/
+!/scripts/**/*.py
+/spec/**
+!/spec/**/
+!/spec/**/*.md
+/agents/*
+!/agents/check.md
+!/agents/implement.md
+
+# Deliberate progress summaries, not arbitrary session exports.
+/workspace/**
+!/workspace/**/
+!/workspace/index.md
+!/workspace/*/index.md
+!/workspace/*/journal-*.md
+
+# Developer identity (local only)
+.developer
+
+# Current task pointer (each dev works on different task)
+.current-task
+
+# Session/window scoped runtime state
+.runtime/
+
+# Ralph Loop state file
+.ralph-state.json
+
+# Agent runtime files
+.agents/
+.agent-log
+.session-id
+
+# Task directory runtime files
+.plan-log
+
+# Atomic update temp files
+*.tmp
+
+# Update backup directories
+.backup-*
+
+# Conflict resolution temp files
+*.new
+
+# Caches and generated outputs, including files below portable directories.
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.cache/
+**/node_modules/
+**/.venv/
+**/venv/
+**/build/
+**/dist/
+**/coverage/
+**/output/
+**/outputs/
+**/reports/
+**/*.log
+**/*.bak
+**/*.tmp
+**/*.new
+**/.backup-*/
+
+# Runtime stores are not portable, even when nested in a task or skill.
+**/.runtime/
+**/.agents/
+**/.agent-log
+**/.session-id
+**/.plan-log
+**/.current-task
+**/.developer
+**/.ralph-state.json
+**/channels/
+**/channel-logs/
+**/events.jsonl
+
+# Secrets and private dialogue are never portable progress.
+.env
+.env.*
+credentials*
+secrets*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+sessions/
+transcripts/

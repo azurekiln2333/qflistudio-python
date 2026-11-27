@@ -251,3 +251,47 @@ Published Android, OHOS, iOS and macOS native workflows; verified all seven down
 ### Next Steps
 
 - Full Flutter integration, signing and installed-device acceptance remain separate tasks.
+
+## Session 8: Migration source preparation; publication paused
+
+**Date**: 2026-11-27
+**Task**: [GitHub workspace migration](../../tasks/11-26-github-workspace-migration/prd.md)
+**Branch**: `ci/app-packages-20261117`
+
+### Summary
+
+Prepared portable source/Trellis policy, canonical core/vendor dependencies,
+six-platform app CI and native handoff contracts. Four Pi and a supplementary
+Trellis checker reviewed bounded scopes. The user paused the push scheduler;
+no candidate was staged, committed, published, dispatched or pulled to target.
+
+### Changes and verification
+
+- Cloud-only rules are versioned for future clones. SDK/core pins, fresh-native
+  overrides, strict OHOS provenance and six evidence namespaces are documented.
+- Fixed Linux libsecret prerequisites/runtime dependency, Android check triggers
+  and the independent committed-lock gate. Aligned Flutter OHOS SDK to published
+  core-check baseline 3.41.10-ohos-1.0.1 / adaf911c35c9136a7d18fc424d714c9ec7724e60.
+- Preserved ten authored recovery files and 26 additional archive source tools.
+  A verified external backup retains 53 generated/private historical holds;
+  originals remain. No private contents entered this journal or Git.
+- Permitted static parsing/readback/diff checks passed in reviewed scopes.
+  No local product build, test, analyzer, formatter, dependency install, package
+  download, emulator, device or WSL operation was performed.
+- No current Python hosted run exists. Exact Dart version, restored lock,
+  analyzer/tests, native and six-platform package acceptance remain open.
+
+### Status and next steps
+
+Task remains in progress and publication is blocked by the user's gate pause.
+Destination Codex acknowledged its unchanged clean baseline. This is not final
+handoff. See [execution evidence](../../tasks/11-26-github-workspace-migration/research/execution-evidence.md)
+and [cleanup procedure](../../tasks/11-26-github-workspace-migration/research/source-cleanup.md).
+Resume with fresh refs and explicit source review, commit and gate publication,
+then exact-SHA hosted validation and destination comparison. Do not archive the
+migration or delete source/output/WSL data while these gates remain open.
+
+Publication authority correction, 2026-11-27: the brain confirmed that only the
+scheduler loop stopped; the push gate remains available per request. The user
+directed commit on main and exact-SHA gate submission. The earlier blocked status
+was archived. Resume publication and hosted validation; retain all cleanup holds.

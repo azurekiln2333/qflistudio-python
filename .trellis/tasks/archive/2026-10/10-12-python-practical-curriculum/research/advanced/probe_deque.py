@@ -1,0 +1,11 @@
+import collections
+q = collections.deque((), 5)
+print(list(q))
+q.append(1)
+q.append(2)
+q.appendleft(0)
+print(list(q), len(q))
+print(q.popleft(), q.pop())
+print(list(q))
+d2 = collections.deque([1, 2, 3])
+print(list(d2))

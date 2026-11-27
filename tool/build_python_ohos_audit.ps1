@@ -29,7 +29,7 @@ $auditDirectoryName = switch ($AuditKind) {
 $generatedDirectory = Join-Path $buildDirectory $auditDirectoryName
 $target = "build/$auditDirectoryName/main.dart"
 $generatedPayload = $(if ($AuditKind -eq 'content') { 'inventory.g.dart' } else { 'suite.g.dart' })
-$coreRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot '../qfli_studio_core'))
+$coreRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot '../qflistudio-core'))
 $nativePath = Join-Path $projectRoot 'ohos/entry/libs/x86_64/libqfli_py.so'
 [IO.Directory]::CreateDirectory($buildDirectory) | Out-Null
 

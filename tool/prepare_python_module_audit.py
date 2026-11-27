@@ -78,7 +78,7 @@ def prepare(root: Path, output: Path, native_library: Path | None, build_metadat
         "nativeLibrary": None,
         "buildMetadata": build_metadata or {},
     }
-    evidence["sourceDigests"], evidence["coreSourceDigests"] = collect_inputs(root, root.parent / "qfli_studio_core")
+    evidence["sourceDigests"], evidence["coreSourceDigests"] = collect_inputs(root, root.parent / "qflistudio-core")
     if native_library is not None:
         native_library = native_library.resolve()
         native_bytes = native_library.read_bytes()

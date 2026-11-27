@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Required runtime/package evidence; user cloud-only constraint moves all execution to GitHub"}
+{"file":".trellis/spec/backend/native-ci.md","reason":"Do not equate YAML, cross-compilation or old artifacts with current platform acceptance"}
+{"file":".trellis/spec/backend/app-ci.md","reason":"Verify strict core and SDK pins, lock drift gate, native handoff and six evidence namespaces"}
+{"file":".trellis/tasks/11-26-github-workspace-migration/research/planning-evidence.md","reason":"Review preservation, final tree/progress equivalence, Herdr handoff and cleanup boundaries"}

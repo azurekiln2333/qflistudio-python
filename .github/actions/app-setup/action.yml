@@ -1,0 +1,93 @@
+name: QFLI app build setup
+description: >-
+  Check out the pinned shared core beside the app, install the pinned Flutter
+  OHOS SDK and resolve Dart packages. The app must be checked out at
+  qfli_python inside the workspace.
+
+inputs:
+  core-ref:
+    description: Full immutable qflistudio-core commit SHA. Empty selects the pinned commit.
+    required: false
+    default: ""
+  cache-scope:
+    description: Build target name. Each target keeps its own Flutter SDK cache.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Require an immutable shared-core revision
+      id: core
+      shell: bash
+      env:
+        CORE_REF: ${{ inputs.core-ref }}
+      run: |
+        commit="${CORE_REF:-476a30acee21dc486ee2849dd8064a7be665e4d5}"
+        if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::core-ref must be a full lowercase 40-character commit SHA"
+          exit 1
+        fi
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+    - name: Check out pinned shared core
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: azurekiln2333/qflistudio-core
+        # Directory name differs from the Dart package name qfli_studio_core.
+        ref: ${{ steps.core.outputs.commit }}
+        path: qflistudio-core
+        persist-credentials: false
+
+    - name: Verify shared-core checkout identity
+      shell: bash
+      working-directory: qfli_python
+      env:
+        CORE_COMMIT: ${{ steps.core.outputs.commit }}
+      run: |
+        test "$(git -C ../qflistudio-core rev-parse HEAD)" = "$CORE_COMMIT"
+        echo "QFLI_CORE_COMMIT=$CORE_COMMIT" >> "$GITHUB_ENV"
+        echo "QFLI_CORE_TREE=$(git -C ../qflistudio-core rev-parse 'HEAD^{tree}')" >> "$GITHUB_ENV"
+
+    - name: Set up host Python for artifact verification
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.13"
+
+    - name: Restore pinned Flutter SDK
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ runner.temp }}/flutter
+        key: flutter-adaf911c35c9-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-scope }}
+
+    - name: Install pinned Flutter SDK
+      shell: bash
+      working-directory: qfli_python
+      run: |
+        bash tool/ci/setup_flutter.sh "$RUNNER_TEMP/flutter"
+        echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+        echo "QFLI_FLUTTER_VERSION=3.41.10-ohos-1.0.1 (adaf911c35c9136a7d18fc424d714c9ec7724e60)" >> "$GITHUB_ENV"
+
+    - name: Resolve Dart packages
+      shell: bash
+      working-directory: qfli_python
+      env:
+        CACHE_SCOPE: ${{ inputs.cache-scope }}
+      run: |
+        flutter config --no-analytics
+        # This Flutter fork prepares the ohos/ project on every pub get and build,
+        # and stops when no HarmonyOS SDK is installed. Only the OHOS job has one.
+        if [ "$CACHE_SCOPE" != "ohos" ]; then
+          flutter config --no-enable-ohos
+        fi
+        flutter --version
+        status=0
+        bash tool/ci/run_logged.sh "flutter pub get" flutter pub get || status=$?
+        reports="${QFLI_CI_LOG_DIR:-build/reports}"
+        mkdir -p "$reports"
+        git --no-pager diff -- pubspec.lock > "$reports/pubspec-lock.diff"
+        cp pubspec.lock "$reports/resolved-pubspec.lock"
+        if ! git diff --quiet -- pubspec.lock; then
+          echo "::warning::flutter pub get changed pubspec.lock on the runner; retained diff and resolved lockfile"
+          git --no-pager diff --stat -- pubspec.lock
+        fi
+        exit "$status"

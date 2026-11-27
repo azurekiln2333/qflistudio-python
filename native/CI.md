@@ -1,16 +1,22 @@
 # Native builds on GitHub Actions
 
 These workflows build the embedded MicroPython libraries on GitHub-hosted machines.
-They do not require a local runner, Flutter, the adjacent `qfli_studio_core` checkout,
-or app-signing credentials.
+They do not require a local runner, Flutter, the adjacent `qflistudio-core` checkout,
+or app-signing credentials. The Dart package name remains `qfli_studio_core`.
 
-## Run and download
+## Run and inspect hosted artifacts
+
+The coordinator runs validation on GitHub-hosted runners. Do not run native builds,
+tests, analyzers, SDK setup or dependency installation on the development PC.
+Keep libraries, installers, SDKs and build trees on GitHub; do not download them here.
+Local review may inspect source, Git metadata, hashes and small static text checks.
 
 Open this repository's **Actions** tab. Select **Native Android build**,
-**Native OHOS build** or **Native Apple build**, then open the intended run.
-At the bottom of its summary, select a package under **Artifacts** to download a ZIP.
-Sign in to GitHub to download artifacts. The workflow requests **14 days** of retention;
-the run page shows the actual expiry. These files are not GitHub Release attachments.
+**Native OHOS build** or **Native Apple build**, then inspect the intended run.
+Record its exact source commit, run ID, attempt, job conclusions and artifact IDs.
+The workflow requests **14 days** of retention; the run page shows the actual expiry.
+These files are workflow artifacts, not GitHub Release attachments. Expired artifacts
+or an older successful run do not validate the current candidate commit.
 
 Native source changes trigger the workflows on push and pull request. Manual dispatch
 is also defined. GitHub displays the manual **Run workflow** button once the workflow
@@ -40,9 +46,10 @@ Mac runner. `BUILD_INFO.txt` records that architecture as `runner_arch`; the oth
 macOS slice is compiled and inspected without execution. Android, OHOS and iOS are
 cross-compiled and inspected. Those jobs do not establish device execution.
 No APK, AAB, HAP, IPA or full application installer is produced here.
+The **App ... package** workflows build the app installers; see `tool/ci/README.md`.
 Windows and Linux libraries are outside the selected publication targets.
 
-## Toolchains and local use
+## Toolchains and source inputs
 
 Apple and Android builds consume the tracked `native/micropython_embed` package.
 Android uses NDK `27.0.12077973`, static C++ linkage and 16 KiB ELF segment alignment.
@@ -60,17 +67,80 @@ application on the intended device before treating a cloud build as release vali
 The provenance JSON records paths and inputs on the GitHub runner; it is not a portable
 assertion that another local SDK and checkout match those inputs.
 
-For OHOS app packaging, place the downloaded library in
-`ohos/entry/libs/<abi>/libqfli_py.so`. Match the app's ABI and source commit. The current
-release app selects ARM64. An x86_64 library alone does not provide an x86_64 Flutter app.
+The current OHOS app selects ARM64. An x86_64 native library alone does not provide
+an x86_64 Flutter app. The reusable handoff below stages ARM64 only on the app's
+hosted runner. Keep the tracked `ohos/entry/libs/arm64-v8a/libqfli_py.so` recovery input
+unchanged until the coordinator records a successful hosted replacement and package
+proof. Adding a workflow is not permission to delete that tracked binary.
 
-For standalone macOS FFI testing, use an explicit dylib path. The iOS XCFramework
+Hosted standalone macOS FFI tests use an explicit dylib path. The iOS XCFramework
 contains static libraries and public headers for native integration. Retain the FFI
 symbols when linking the final app, as the existing Apple podspec does.
-Android and Apple Flutter integration still compile native sources during app builds.
-Downloading a library does not configure those integrations to consume prebuilt binaries.
+Android and Apple Flutter integration still compile tracked native sources during app
+builds; neither app job consumes these prebuilt native artifacts.
 
-## Local disk use
+## Same-run OHOS artifact handoff
+
+`native-ohos.yml` supports `workflow_call` and `workflow_dispatch` with no inputs.
+It builds the triggering checkout, not a caller-selected ref. The caller names its
+reusable job `native` and consumes `needs.native.outputs.arm64-artifact-id` only after
+that job succeeds. Both ABI builds must pass for the reusable job to succeed.
+A separately retained successful ABI artifact is diagnostic evidence if the job fails.
+
+The output is the upload action's immutable artifact ID for `native-ohos-arm64-v8a`.
+The other publication is named `native-ohos-x86_64`. Download the exact output ID on
+the consuming hosted runner, into a fresh directory, with no cross-run selector.
+Do not select the latest artifact by name or poll an unrelated workflow run.
+
+The producer and consumer use this stable CLI on hosted runners only:
+
+```text
+python3 -B tool/ci/native_handoff.py capture <artifact-dir> <arm64-v8a|x86_64>
+python3 -B tool/ci/native_handoff.py verify <artifact-dir> <arm64-v8a|x86_64>
+```
+
+Capture runs after the real build, dependency inspection and full native provenance
+verification. It rechecks the producer's source/tool/SDK closure before writing
+`SOURCE_HANDOFF.json`. It then recomputes and verifies `SHA256SUMS` over every member.
+Verify never requires the producer's absolute SDK/build paths on the consumer.
+Instead it requires the same repository, checked-out commit/tree, workflow run,
+run attempt, pinned MicroPython gitlink, ABI and exact library/evidence identities.
+Authored native inputs must still match the checkout; regenerated embedding inputs
+are covered by the producer's full provenance manifest rather than a clean-tree check.
+
+`SOURCE_HANDOFF.json` schema version 1 has these fields:
+
+| Field | Contract |
+| --- | --- |
+| `schemaVersion` | Integer `1` |
+| `repository` | Exact `GITHUB_REPOSITORY` |
+| `commit`, `tree` | Exact checkout SHA and tree SHA |
+| `runId`, `runAttempt` | Exact `GITHUB_RUN_ID` and `GITHUB_RUN_ATTEMPT` strings |
+| `abi` | `arm64-v8a` or `x86_64` |
+| `microPythonGitlink` | Exact `git ls-tree` entry for the pinned submodule |
+| `library`, `provenance` | SHA256 and byte count for the SO and completed evidence |
+
+The artifact is a closed, flat set of regular files: `libqfli_py.so`,
+`native-build-evidence.json`, `sdk-package.json`, `dependencies.txt`, `BUILD_INFO.txt`,
+`LICENSE`, `LICENSE-MicroPython`, `SOURCE_HANDOFF.json` and `SHA256SUMS`.
+Missing, extra, unchecked, symlinked or nested members fail. The library must be a
+64-bit little-endian shared ELF matching the selected machine. Failed, pending or
+non-Release provenance fails even if its output filename matches.
+
+The consumer runs `verify` before copying the SO to
+`ohos/entry/libs/arm64-v8a/libqfli_py.so` on its ephemeral runner. Preserve
+`SOURCE_HANDOFF.json` and `native-build-evidence.json` with the app's package evidence.
+The final HAP inspection must compare its runtime with this verified producer output.
+Checksums provide transport integrity, not independent third-party build attestation;
+trust also rests on the same-run artifact ID and the reviewed workflow source.
+
+`native_handoff_test.py` runs in the OHOS workflow before SDK setup, and in the hosted
+app checks. Its synthetic cases cover producer failure, same-run/source mismatches,
+wrong ELF, failed evidence, missing/extra files and checksum tampering. They do not
+prove compilation, SDK compatibility, signing, installation or device execution.
+All dynamic checks, including these Python tests, run on GitHub-hosted runners only.
+
+## Historical local disk inventory
 
 The 2026-11-17 inventory measured logical file sizes, in decimal units:
 
@@ -88,11 +158,13 @@ Logical sizes can differ from physical disk allocation for sparse emulator image
 For the two largest emulator files, Windows reported equal logical and allocated
 sizes: 6.43 GB for the device disk and 2.15 GB for the boot snapshot.
 The emulator includes test-device state, and `build/` also holds prior acceptance evidence.
-Preserve any needed app packages, reports or emulator data before deleting generated files.
+The figures above are historical, not a current cleanup authorization. The coordinator
+must preserve authored recovery material and required evidence before any scoped cleanup.
+Do not delete shared WSL data or caches without their owners' preservation decision.
 No local files are removed by these workflows.
 
-Moving native compilation to GitHub avoids local native intermediates and CI toolchains.
-It does not remove existing Flutter outputs or emulator snapshots. Full local app builds
-can recreate their own caches and continue to need the app toolchains.
+Hosted compilation keeps new native intermediates and toolchains on ephemeral runners.
+Upload only verified libraries and evidence, never SDKs or CMake trees. It does not remove
+existing Flutter outputs or emulator snapshots. Do not recreate them with local builds.
 Keep `native/micropython_embed`: it is tracked build input, not a disposable cache.
 `native/third_party/micropython` is the pinned upstream source submodule.

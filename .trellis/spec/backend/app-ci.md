@@ -1,0 +1,100 @@
+# Hosted app delivery contract
+
+## 1. Scope / Trigger
+
+Apply to app workflows, composite setup actions, package helpers, dependency
+pins and native handoff. All execution and package inspection use GitHub-hosted
+runners. Local review is restricted by AGENTS.md.
+
+## 2. Signatures
+
+```text
+app-setup: core-ref=<empty|40 lowercase hexadecimal SHA>, cache-scope=<platform>
+bash tool/ci/run_logged.sh <label> <command> [arguments...]
+bash tool/ci/stage_artifact.sh <platform> <package> [packages...]
+bash tool/ci/package_conclusion.sh <platform> <job.status>
+native-ohos workflow_call output: arm64-artifact-id
+```
+
+Six package targets use five workflows: android, apple (independent ios/macos
+matrix jobs), linux, ohos and windows. app-check owns workflow/Bash lint and
+Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
+
+## 3. Contracts
+
+- Empty core-ref selects the committed pin. Nonempty input must be a full
+  lowercase immutable SHA; verify checked-out HEAD equals it. Canonical adjacent
+  directory is qflistudio-core; Dart package/import remains qfli_studio_core.
+- Flutter setup pins tag 3.41.10-ohos-1.0.1 to immutable SDK commit
+  adaf911c35c9136a7d18fc424d714c9ec7724e60. Cache identity and exported version
+  must agree with that pin. A locally patched SDK cache is not clean-runner
+  evidence. Record the actual hosted Dart version independently of pin metadata.
+- App overrides for re_editor and xterm resolve to tracked core vendor paths.
+  CI checkout aliases and patch callers must agree with the app path dependency.
+- Retain resolved-pubspec.lock and pubspec-lock.diff after restore, including
+  failures. Setup warns on drift; app-check must fail an independent
+  `git diff --exit-code -- pubspec.lock` gate after successful restore. Resolve
+  and review lock changes on hosted runners, then validate the committed graph.
+- Every native real-VM consumer receives the newly compiled job-local library
+  through QFLI_PY_CONTENT_TEST_LIBRARY, QFLI_PYTHON_TEST_LIBRARY and
+  QFLI_PY_DEBUG_TEST_LIBRARY. Initialize the pinned MicroPython submodule for
+  debug-overlay checks. Tests must not fall back to an old library.
+- app-check push and pull_request filters include all six platform source roots.
+  Check/test steps preserve individual failures while collecting later evidence.
+- Linux secure storage requires libsecret-1-dev to build and libsecret-1-0 at
+  runtime. Declare the latter in Debian Depends. A tar archive does not install
+  operating-system dependencies.
+- OHOS consumes needs.native.outputs.arm64-artifact-id, verifies same run,
+  attempt, repository, commit/tree, gitlink and ABI, then copies the library.
+  Preserve handoff and provenance metadata. See native-ci.md for producer rules.
+- Each platform uploads app-<platform> and app-<platform>-evidence separately.
+  Successful staging records complete-member SHA256SUMS, BUILD_INFO.txt and
+  checksums.json. Failed jobs may supply partial evidence only.
+- Keep command log tails bounded to 2000 lines. job-status.txt records platform,
+  run/attempt, app/core revisions and package_steps_conclusion before evidence
+  upload. Final GitHub job conclusions remain authoritative.
+- Keep packages/intermediates on GitHub. Read metadata and bounded logs locally;
+  do not download packages, caches or SDKs. Artifact retention is 14 days.
+- Android uses debug signing; iOS/OHOS are unsigned; macOS is ad-hoc signed and
+  not notarized; Windows/Linux are unsigned. Package inspection is not device,
+  GUI, keyring, store or distribution-signing acceptance.
+
+## 4. Validation & Error Matrix
+
+| Input or condition | Required behavior |
+| --- | --- |
+| Branch, tag, short or uppercase core ref | Reject before restore |
+| Checked-out core differs from requested SHA | Fail setup |
+| Lock drift | Retain resolved lock/diff; independent app-check gate fails |
+| Native handoff from another run/attempt/commit | Fail before copy |
+| Missing/unlisted artifact member or digest mismatch | Fail staging/verification |
+| Build/test/inspection failure | Preserve failed result and bounded diagnostics |
+| Evidence upload or later step fails | Final job fails regardless of status snapshot |
+| Cancelled job or absent evidence | Coverage remains incomplete |
+
+## 5. Good / Base / Bad Cases
+
+Good: bind all six platform results to the published app SHA and immutable core
+SHA; inspect package checksums and final job outcomes.
+Base: failed restore still exposes its resolved lock and diff for review.
+Bad: mark a platform complete from a workflow definition, old run, or a
+pre-upload status file while its final job failed.
+
+## 6. Tests Required
+
+Hosted workflow lint uses checksum-pinned actionlint 1.7.12 and Bash syntax
+checks. Run all app-check jobs, native handoff/provenance negative tests, native
+target workflows and all six package targets at the exact candidate SHA.
+Assert package membership, architecture, native exports, dependency resolution,
+checksums and declared signing state. Android inspects ELF and ZIP 16 KiB
+alignment; Linux inspects ELF and Debian installation; Windows packages retain
+both licenses. Require current artifact IDs and final job conclusions.
+
+## 7. Wrong vs Correct
+
+Wrong: rerun only an OHOS consumer against a previous-attempt native artifact.
+Correct: rebuild producer and consumer together with matching run attempt.
+
+Wrong: execute Flutter restore or native smoke tests in a migrated checkout.
+Correct: edit source locally, publish through the approved gate and validate
+on hosted runners while retaining portable progress and small cloud evidence.

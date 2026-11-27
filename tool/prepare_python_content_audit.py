@@ -67,7 +67,7 @@ def prepare(
     core_root: Path | None = None,
 ) -> dict:
     root = root.resolve()
-    core_root = (core_root or root.parent / "qfli_studio_core").resolve()
+    core_root = (core_root or root.parent / "qflistudio-core").resolve()
     output = output.resolve()
     build_root = root / "build"
     if build_root not in output.parents:

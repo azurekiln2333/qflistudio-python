@@ -4,15 +4,24 @@
 
 QFLIPyFlow 是一個 Python 整合開發環境。它面向手機與桌面。應用程式用內嵌的 MicroPython 引擎執行 Python 程式碼。應用程式完全離線。引擎不是 CPython。應用程式不提供 pip。
 
-本儲存庫是獨立 Git 儲存庫。執行前請把 `qfli_studio_core` 檢出到相鄰目錄。
+本儲存庫是獨立 Git 儲存庫。相鄰儲存庫目錄為 `qflistudio-core`。Dart 套件名稱與匯入名稱仍為 `qfli_studio_core`。
 
 ```text
 checkout-parent/
-  qfli_studio_core/
-  qfli_python/
+  qflistudio-core/
+  qflistudio-python/
 ```
 
-在本目錄執行 `flutter pub get`。再對目標裝置執行 `flutter run`。共享編輯器補丁由 `../qfli_studio_core/vendor/re_editor` 提供。
+應用程式相依路徑為 `../qflistudio-core`。應用程式在根配置宣告兩項覆寫：
+
+- 編輯器：`../qflistudio-core/vendor/re_editor`。
+- 終端：`../qflistudio-core/vendor/xterm`。
+
+核心終端元件匯入 xterm。元件呼叫補丁介面 `Terminal.eraseScrollbackOnly()`。請保留這兩個已追蹤的目錄。相依套件內的覆寫配置不能取代根配置。
+
+雲端工作流程預設選擇核心提交 `476a30acee21dc486ee2849dd8064a7be665e4d5`。該提交已發佈。手動輸入 `core_ref` 須為完整的 40 位小寫提交 SHA。配置步驟檢查實際提交是否符合指定 SHA。該提交不是核心遷移的最終提交。應用程式鎖定檔保留原有相容版本。新增相依中繼資料取自該提交的鎖定檔。其中包括固定提交的 `qfli_git`。雲端還原保留 `pubspec-lock.diff` 與 `resolved-pubspec.lock`。鎖定檔漂移會觸發警告。漂移仍須審查。Python 相容性仍待雲端驗證。路徑一致不能證明相容性。核心儲存庫的成功執行也不能證明相容性。
+
+相依還原、建置、分析器與測試僅在 GitHub 託管執行器上執行。不要在本機執行這些操作。下文建置與測試指令供雲端執行器參考。這些指令不授權本機執行。
 
 ## 功能
 
@@ -57,6 +66,12 @@ Android：`libqfli_py.so` 涵蓋 `armeabi-v7a`、`arm64-v8a` 與 `x86_64`。ELF 
 Windows 與 Linux：Windows FFI 冒煙測試通過 34/34 個真實原生案例。Linux C ABI 通過 65/65 個案例，涵蓋檔案效果與資源清理。Linux 的完整 Flutter 圖形介面尚未建置。
 
 iOS 與 macOS：本機沒有 Apple 主機與 Xcode。原始碼整合、pod 建置與連結選項未驗證。
+
+### 雲端 CI 證據
+
+`App hosted checks` 定義三項真實 VM 程式庫覆寫。覆寫路徑指向每個 Linux/Windows 作業編譯的程式庫。該工作流程檢出固定的 MicroPython 子模組。原始碼覆寫檢查讀取該子模組。工作流程定義不是成功執行的證據。
+
+打包工作流程保留小型 `app-<platform>-evidence` 產物。暫存成功後，產物包含 `checksums.json`。產物還包含 `BUILD_INFO.txt` 與 `SHA256SUMS`。記錄步驟在 `job-status.txt` 寫入應用程式與核心提交。該檔案還記錄執行 ID、嘗試編號與打包步驟狀態。GitHub 各平台作業的最終結論才是權威結果。後續上傳失敗或取消可能改變該結論。套件檢查不能證明裝置或圖形介面驗收。套件檢查也不能證明簽章或商店驗收。工作流程契約詳見 `tool/ci/README.md`。
 
 ## 離線政策
 

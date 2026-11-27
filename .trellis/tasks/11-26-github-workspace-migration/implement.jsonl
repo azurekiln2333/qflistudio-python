@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/native-ci.md","reason":"Hosted native targets, provenance, ABI evidence and bounded artifact publication"}
+{"file":".trellis/spec/backend/app-ci.md","reason":"Immutable core/SDK inputs, committed lock gate, six platform packages and evidence limits"}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Authored runtime inputs versus generated outputs and shared-core ownership"}
+{"file":".trellis/tasks/11-26-github-workspace-migration/research/planning-evidence.md","reason":"Verified source/target paths, Herdr identities, remote topology and migration findings"}
+{"file":".trellis/tasks/11-17-github-app-packages/research/findings.md","reason":"Existing packaging decisions and toolchain/dependency baseline; revalidate mutable facts"}

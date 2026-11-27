@@ -1,0 +1,233 @@
+name: App Linux package
+
+on:
+  push:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "linux/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-linux.yml"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "linux/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-linux.yml"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  linux:
+    name: Linux x64 deb and tar.gz
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      BUNDLE_DIR: build/linux/x64/release/bundle
+      PACKAGE_DIR: build/linux-packages
+      QFLI_CI_LOG_DIR: build/reports/app-linux
+    steps:
+      - name: Check out app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Set up Flutter and shared core
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: linux
+
+      - name: Install Linux desktop build tools
+        run: |
+          sudo apt-get update
+          # file_selector_linux needs GTK 3.
+          # flutter_secure_storage_linux 3.0.3 needs libsecret.
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev \
+            libstdc++-12-dev desktop-file-utils
+
+      - name: Build Linux release bundle
+        run: |
+          flutter config --enable-linux-desktop
+          bash tool/ci/run_logged.sh "flutter build linux" flutter build linux --release
+
+      - name: Inspect Linux bundle
+        run: |
+          for path in qfli_python lib/libqfli_py_ffi.so lib/libflutter_linux_gtk.so \
+            lib/libapp.so data/icudtl.dat data/flutter_assets; do
+            if [ ! -e "$BUNDLE_DIR/$path" ]; then
+              echo "::error::Linux bundle is missing $path"
+              exit 1
+            fi
+          done
+          if [ ! -x "$BUNDLE_DIR/qfli_python" ]; then
+            echo "::error::Linux bundle executable is not executable"
+            exit 1
+          fi
+
+          # The Dart FFI bindings look up these symbols at start.
+          symbols="$(nm -D --defined-only "$BUNDLE_DIR/lib/libqfli_py_ffi.so")"
+          for symbol in qfli_py_execute_into qfli_py_version; do
+            if ! grep -qw "$symbol" <<<"$symbols"; then
+              echo "::error::libqfli_py_ffi.so does not export $symbol"
+              exit 1
+            fi
+          done
+
+          # Reject foreign/corrupt ELF images, not just a missing dependency line.
+          for binary in "$BUNDLE_DIR/qfli_python" "$BUNDLE_DIR"/lib/*.so; do
+            readelf -h "$binary" > "$RUNNER_TEMP/linux-elf-header.txt"
+            grep -Eq 'Machine:.*(Advanced Micro Devices X86-64|AMD x86-64)' "$RUNNER_TEMP/linux-elf-header.txt"
+          done
+          # The executable must resolve its libraries through its own RPATH.
+          report="$(ldd "$BUNDLE_DIR/qfli_python" 2>&1)"
+          echo "$report"
+          if grep -q "not found" <<<"$report"; then
+            echo "::error::qfli_python has unresolved shared libraries"
+            exit 1
+          fi
+          for library in "$BUNDLE_DIR"/lib/*.so; do
+            # Flutter AOT libapp.so can have no NEEDED entries. Only images
+            # with dynamic dependencies need an ldd resolution check.
+            dynamic="$(readelf -d "$library")"
+            if ! grep -q '(NEEDED)' <<<"$dynamic"; then
+              continue
+            fi
+            report="$(LD_LIBRARY_PATH="$BUNDLE_DIR/lib" ldd "$library" 2>&1)"
+            if grep -q "not found" <<<"$report"; then
+              echo "$report"
+              echo "::error::$(basename "$library") has unresolved shared libraries"
+              exit 1
+            fi
+          done
+          echo "PASS Linux bundle contents, FFI exports and shared library resolution"
+
+      - name: Package deb and tar.gz
+        run: |
+          bash tool/ci/package_linux.sh "$BUNDLE_DIR" "$PACKAGE_DIR"
+
+      - name: Inspect Linux packages
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          deb="$PACKAGE_DIR/QFLIPyFlow-$version-linux-amd64.deb"
+          tarball="$PACKAGE_DIR/QFLIPyFlow-$version-linux-x64.tar.gz"
+
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb" > "$RUNNER_TEMP/deb-contents.txt"
+          for path in ./opt/qfli-pyflow/qfli_python ./opt/qfli-pyflow/lib/libqfli_py_ffi.so \
+            ./usr/bin/qfli-pyflow ./usr/share/applications/com.azurekiln.qfli.pyflow.desktop \
+            ./usr/share/pixmaps/com.azurekiln.qfli.pyflow.png; do
+            if ! awk -v path="$path" '$NF == path { found = 1 } END { exit !found }' \
+              "$RUNNER_TEMP/deb-contents.txt"; then
+              echo "::error::The deb does not contain $path"
+              exit 1
+            fi
+          done
+
+          tar -tzf "$tarball" > "$RUNNER_TEMP/tar-contents.txt"
+          for path in qfli_python lib/libqfli_py_ffi.so; do
+            if ! grep -qx "QFLIPyFlow-$version-linux-x64/$path" "$RUNNER_TEMP/tar-contents.txt"; then
+              echo "::error::The tar.gz does not contain $path"
+              exit 1
+            fi
+          done
+
+          # Install the deb on the runner. The app is not launched.
+          sudo dpkg -i "$deb"
+          test -x /usr/bin/qfli-pyflow
+          desktop-file-validate /usr/share/applications/com.azurekiln.qfli.pyflow.desktop
+          report="$(ldd /opt/qfli-pyflow/qfli_python 2>&1)"
+          if grep -q "not found" <<<"$report"; then
+            echo "$report"
+            echo "::error::The installed executable has unresolved shared libraries"
+            exit 1
+          fi
+          echo "PASS deb and tar.gz contents; the deb installs on Ubuntu 22.04"
+
+      - name: Stage Linux artifact
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          {
+            echo "clang=$(clang --version | sed -n '1p')"
+            echo "cmake=$(cmake --version | sed -n '1p')"
+            echo "ninja=$(ninja --version)"
+            echo "gtk=$(pkg-config --modversion gtk+-3.0)"
+            echo "glibc=$(ldd --version | sed -n '1p')"
+            echo "dpkg=$(dpkg-deb --version | sed -n '1p')"
+            echo "deb_install_prefix=/opt/qfli-pyflow"
+            echo "linux_inspection=x86_64 ELF images, FFI exports, dependency resolution, archive members and deb installation passed"
+          } > "$RUNNER_TEMP/linux-toolchain.txt"
+          QFLI_SIGNING="unsigned" QFLI_BUILD_INFO_EXTRA="$RUNNER_TEMP/linux-toolchain.txt" \
+            bash tool/ci/stage_artifact.sh linux \
+            "$PACKAGE_DIR/QFLIPyFlow-$version-linux-amd64.deb" \
+            "$PACKAGE_DIR/QFLIPyFlow-$version-linux-x64.tar.gz"
+
+      - name: Upload Linux packages
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-linux
+          path: qfli_python/build/ci-artifacts/app-linux/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record Linux package-step conclusion
+        if: always()
+        env:
+          PACKAGE_CONCLUSION: ${{ job.status }}
+        run: bash tool/ci/package_conclusion.sh linux "$PACKAGE_CONCLUSION"
+
+      - name: Upload Linux inspection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-linux-evidence
+          path: qfli_python/build/reports/app-linux/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize Linux artifact
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          {
+            echo "### Linux x64 packages"
+            echo
+            echo "[Download app-linux]($ARTIFACT_URL)"
+            echo
+            echo "Contents: QFLIPyFlow-$version-linux-amd64.deb, QFLIPyFlow-$version-linux-x64.tar.gz,"
+            echo 'BUILD_INFO.txt, SHA256SUMS and licenses.'
+            echo
+            echo 'Signing: unsigned. Built on Ubuntu 22.04; the packages need glibc 2.35 or later.'
+            echo 'Retention: 14 days.'
+            echo 'Validation: bundle contents, FFI exports, shared library resolution and deb installation.'
+            echo 'The app was not launched or tested on a desktop.'
+          } >> "$GITHUB_STEP_SUMMARY"

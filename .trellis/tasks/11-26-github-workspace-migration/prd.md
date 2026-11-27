@@ -1,0 +1,98 @@
+# GitHub source reconciliation and clean workspace migration
+
+## Goal
+
+Preserve authored source and portable Trellis progress in GitHub `main`.
+Migrate the Python product to its verified E-drive clone.
+Run all future builds and tests on GitHub-hosted runners.
+
+## Confirmed Background
+
+- The user approved task creation and planning on 2026-11-26.
+- The user approved implementation on 2026-11-27.
+- Source: `D:\MyNewProjects\qfli_python`.
+- Destination: `E:\MyNewProjects\QFLIProjects\qflistudio-python`.
+- The singular path `E:\MyNewProjects\QFLIProject` does not exist.
+- GitHub repository: `azurekiln2333/qflistudio-python`.
+- Both clones initially resolve to `a2f9e759c5cfeb431fb25649432e5a7c55235511`.
+- The source initially has 18 dirty status entries on `ci/app-packages-20261117`.
+- The destination initially has clean `main` and GitHub-only `origin`.
+- Source `origin` has five push URLs. Plain `git push origin` is unsuitable.
+- Existing task `11-17-github-app-packages` owns incomplete packaging work.
+- `pubspec.yaml` uses sibling `../qfli_studio_core`. The E-drive sibling is
+  named `qflistudio-core`; clone completeness must resolve this contract.
+- Four Herdr workers completed read-only audits. Evidence is recorded in
+  `research/planning-evidence.md`; mutable facts must be rechecked before writes.
+
+## Requirements
+
+- R1: Audit every local branch and every configured remote's advertised heads.
+  Review unique work before integrating valid changes into GitHub `main`.
+  Record unreachable remotes and unresolved branches as incomplete gates.
+- R2: Preserve authored code and portable project instructions, tasks, research,
+  specs, workflow, and progress journals. Exclude credentials, private sessions,
+  machine state, caches, generated files, and build/test outputs.
+- R3: Compare final commits, trees, tracked file content, portable progress,
+  and submodule revisions across GitHub and both clones. Both clones must have
+  empty normal Git status at final handoff.
+- R4: Audit and complete hosted native, Flutter, automated-test, and six-platform
+  packaging workflows. Record run IDs, exact tested commits, artifacts, signing
+  state, and any device-validation limits.
+- R5: Run no local build, compilation, dependency installation, test suite,
+  emulator, or package download. Permit Git reads, file/hash comparison, and
+  small static text checks. Persist this policy in agent instructions.
+- R6: Keep only GitHub remotes in the destination. Pull after source review.
+  Document a reproducible shared-core and submodule checkout contract.
+- R7: Use the four source pi panes through Herdr. Prefer `gpt-6.1-sol`.
+  Inspect and retry concurrency failures, then compact or restart sessions
+  for turn limits. Fall back to `deepseek-v4.1-flash` only after recovery fails.
+- R8: Hand off through Herdr to the verified destination Codex after the pull
+  and comparison. Include evidence, unresolved gates, and cleanup steps.
+- R9: Inventory generated directories and WSL images before cleanup. Prove
+  source preservation first. Establish ownership before deleting shared WSL
+  data or caches. Deliver exact scoped cleanup steps.
+- R10: Own only this Python repository. Coordinate shared dependencies through
+  Herdr. Preserve sibling repositories and other agents' edits.
+
+## Acceptance Criteria
+
+- [ ] R1: A remote/branch inventory records live heads, reachability, and unique work.
+- [ ] R1/R2: Reviewed source and portable progress are reachable from GitHub main.
+- [ ] R2: Staged and committed files contain no build outputs or secrets.
+- [ ] R3: Source main, GitHub main, and destination main agree with clean status.
+- [ ] R3/R6: File, progress, and submodule checks are recorded for both clones.
+- [ ] R4: Every claimed deliverable has successful cloud-run and artifact evidence.
+- [ ] R4: Signing, device, remote, and failed-CI limits remain explicit.
+- [ ] R5: Agent rules forbid local builds/tests; no such commands ran in this task.
+- [ ] R6: Destination fetch/push URLs point only to GitHub.
+- [ ] R7/R8: Herdr worker findings and destination acknowledgement are recorded.
+- [ ] R9: Cleanup identifies exact paths, prerequisites, ownership, and exclusions.
+
+## Out of Scope
+
+- Editing other products or shared-core implementation; changing the native ABI.
+- Force pushes, loss of unique commits, and unreviewed branch deletion.
+- Committing outputs, credentials, private session logs, or WSL disks.
+- Store publication or claims of signed/device readiness without evidence.
+
+## Decisions and Implementation Gates
+
+- GitHub is the publication target. Audit other remotes for unique work.
+- The canonical sibling is `qflistudio-core`; the Dart package name is unchanged.
+- Preserve prior no-signing-secret decisions. Unsigned iOS/OHOS packages and
+  macOS ad-hoc signing remain explicit delivery limits.
+- The root `build` directory contains potentially authored recovery material.
+  Classify and preserve it before deleting generated output.
+- Identified WSL images belong to other products. Coordinate their owners
+  through Herdr before deletion; this task cannot infer their preservation.
+- New hosted tests and package runs must validate the actual final source.
+  Existing native green runs do not validate uncommitted work.
+- Implementation is approved and the task is `in_progress`.
+- Source coordinator Codex `w50:p1` owns serialized Git operations. Four Pi
+  workers `w50:p2` through `w50:p5` use disjoint implementation/review scopes.
+  Destination Codex `w6T:p1` acknowledged clean-baseline hold; core `w63:p1`
+  coordinates the shared dependency independently.
+- The brain corrected the earlier pause report on 2026-11-27: only the scheduler
+  loop stopped. The push gate remains available per request. Commit the reviewed
+  candidate on main and request exact-SHA publication. Direct push and cleanup
+  deletion remain forbidden; destination pull still requires published evidence.

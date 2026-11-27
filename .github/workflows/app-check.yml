@@ -1,0 +1,241 @@
+name: App hosted checks
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - "lib/**"
+      - "assets/**"
+      - "test/**"
+      - "native/**"
+      - "tool/**"
+      - "ohos/**"
+      - "windows/**"
+      - "linux/**"
+      - "ios/**"
+      - "macos/**"
+      - ".gitmodules"
+      - "pubspec.*"
+      - "analysis_options.yaml"
+      - ".github/**"
+  pull_request:
+    paths:
+      - "android/**"
+      - "lib/**"
+      - "assets/**"
+      - "test/**"
+      - "native/**"
+      - "tool/**"
+      - "ohos/**"
+      - "windows/**"
+      - "linux/**"
+      - "ios/**"
+      - "macos/**"
+      - ".gitmodules"
+      - "pubspec.*"
+      - "analysis_options.yaml"
+      - ".github/**"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  workflows:
+    name: Hosted workflow and shell syntax checks
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out workflow sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Install checksum-pinned workflow checker on the runner
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 \
+            -o "$archive" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+
+      - name: Check workflow definitions and Bash syntax
+        run: |
+          # The Intel Mac label is explicit even in older actionlint runner lists.
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes= \
+            -ignore '^label "macos-15-intel" is unknown' .github/workflows/*.yml
+          while IFS= read -r script; do
+            bash -n "$script"
+          done < <(find tool/ci .github/actions native/tools -type f -name '*.sh' -print)
+
+  host:
+    name: ${{ matrix.platform }} analyzer, native and Flutter tests
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-22.04
+            library: libqfli_py_ffi.so
+          - platform: windows
+            runner: windows-2022
+            library: qfli_py_ffi.dll
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      QFLI_CI_LOG_DIR: build/reports
+    steps:
+      - name: Check out app and pinned vendor sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          # debug_overlay_test reads the exact pinned upstream source files.
+          submodules: true
+          persist-credentials: false
+
+      - name: Set up pinned Flutter and shared core
+        id: setup
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: check-${{ matrix.platform }}
+
+      - name: Require unchanged committed dependency lockfile
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: git diff --exit-code -- pubspec.lock
+
+      - name: Linux native prerequisites and C smoke
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc cmake ninja-build libgtk-3-dev
+          bash tool/ci/run_logged.sh "C runtime smoke" sh native/tests/run_host.sh
+
+      - name: Build fresh host FFI library
+        id: native
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cmake -S native/desktop -B native/build/windows -A x64
+            cmake --build native/build/windows --config Release --parallel 2
+          else
+            cmake -S native/desktop -B native/build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build native/build/linux --parallel 2
+          fi
+          library="native/build/${{ matrix.platform }}/${{ matrix.library }}"
+          test -s "$library"
+          # Every test override resolves to the library compiled in this job.
+          absolute="$(python3 -B -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_posix())' "$library")"
+          for variable in QFLI_PY_CONTENT_TEST_LIBRARY QFLI_PYTHON_TEST_LIBRARY QFLI_PY_DEBUG_TEST_LIBRARY; do
+            echo "$variable=$absolute" >> "$GITHUB_ENV"
+          done
+
+      - name: Real native debugger regressions
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        run: |
+          mkdir -p build/reports
+          bash tool/ci/run_logged.sh "native debugger" python3 -B native/tests/debugger.py \
+            "$QFLI_PY_DEBUG_TEST_LIBRARY" --report build/reports/native-debugger.json
+
+      - name: Real Dart FFI smoke
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "Dart FFI smoke" \
+            dart --packages=.dart_tool/package_config.json tool/python_ffi_smoke.dart "$QFLI_PYTHON_TEST_LIBRARY"
+
+      - name: Flutter analyzer
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bash tool/ci/run_logged.sh "flutter analyze" flutter analyze
+
+      - name: Full Flutter tests with fresh native library
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        run: bash tool/ci/run_logged.sh "flutter test" flutter test --reporter expanded
+
+      - name: Python real-VM and audit regressions
+        if: ${{ !cancelled() && steps.native.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "Python regressions" \
+            python3 -B -m unittest discover -s test -p '*_test.py' -v
+
+      - name: CI handoff and packaging negative tests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "CI negative tests" \
+            python3 -B -m unittest discover -s tool/ci -p '*_test.py' -v
+
+      - name: Pinned vendor source-overlay checks
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "source overlay" python3 -B native/tests/debug_overlay_test.py
+
+      - name: Windows owned-process synthetic controls
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.setup.outcome == 'success' }}
+        run: |
+          output="build/ci-controls-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          status=0
+          python3 -B test/python_owned_process_control_test.py --synthetic-only --output "$output" || status=$?
+          mkdir -p build/reports
+          if [ -f "$output/controls.json" ]; then
+            cp "$output/controls.json" build/reports/windows-synthetic-controls.json
+          fi
+          exit "$status"
+
+      - name: Record exact hosted check inputs
+        if: always()
+        run: |
+          mkdir -p build/reports
+          {
+            echo "app_commit=$GITHUB_SHA"
+            echo "app_tree=$(git rev-parse 'HEAD^{tree}')"
+            echo "micro_python_gitlink=$(git ls-tree HEAD native/third_party/micropython)"
+            echo "core_commit=${QFLI_CORE_COMMIT:-unavailable}"
+            echo "core_tree=${QFLI_CORE_TREE:-unavailable}"
+            echo "flutter=${QFLI_FLUTTER_VERSION:-unavailable}"
+            echo "runner=$RUNNER_OS $RUNNER_ARCH"
+            echo "run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+            echo "resolved_pubspec_lock_sha256=$(sha256sum pubspec.lock | cut -d ' ' -f 1)"
+            echo 'device_validation=none; Windows process controls are synthetic only'
+            library="native/build/${{ matrix.platform }}/${{ matrix.library }}"
+            if [ -s "$library" ]; then
+              echo "native_library_sha256=$(sha256sum "$library" | cut -d ' ' -f 1)"
+            fi
+          } > build/reports/host-inputs.txt
+          cat build/reports/host-inputs.txt
+
+      - name: Summarize per-platform check conclusion
+        if: always()
+        env:
+          CHECK_CONCLUSION: ${{ job.status }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          {
+            echo "### $PLATFORM hosted checks: $CHECK_CONCLUSION"
+            echo "Commit: $GITHUB_SHA; run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT."
+            echo 'Fresh host VM tests are separate from device/GUI and signing acceptance.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload small diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: checks-${{ matrix.platform }}
+          path: qfli_python/build/reports/
+          if-no-files-found: warn
+          retention-days: 14

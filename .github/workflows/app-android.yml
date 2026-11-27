@@ -1,0 +1,273 @@
+name: App Android package
+
+on:
+  push:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-android.yml"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "native/**"
+      - "android/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - "tool/ci/**"
+      - ".github/actions/app-setup/**"
+      - ".github/workflows/app-android.yml"
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Full immutable qflistudio-core SHA. Empty uses the pinned commit.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-android-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: qfli_python
+
+jobs:
+  android:
+    name: Android release APK
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: "27.0.12077973"
+      CMAKE_VERSION: "3.22.1"
+      APP_ID: com.azurekiln.qfli.pyflow
+      APK_PATH: build/app/outputs/flutter-apk/app-release.apk
+      SIGNING_STATE: "debug key (installable; not a store release key)"
+      QFLI_CI_LOG_DIR: build/reports/app-android
+    steps:
+      - name: Check out app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: qfli_python
+          persist-credentials: false
+
+      - name: Set up Flutter and shared core
+        uses: ./qfli_python/.github/actions/app-setup
+        with:
+          core-ref: ${{ inputs.core_ref }}
+          cache-scope: android
+
+      - name: Select JDK 17 and install pinned Android build tools
+        run: |
+          if [ -z "${JAVA_HOME_17_X64:-}" ] || [ ! -x "$JAVA_HOME_17_X64/bin/java" ]; then
+            echo "::error::The runner image has no JDK 17 at JAVA_HOME_17_X64"
+            exit 1
+          fi
+          # Gradle, sdkmanager and apksigner must all use JDK 17 in later steps.
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          bash tool/ci/run_logged.sh "sdkmanager" \
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
+          # An installer-only NDK directory is not a usable NDK.
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
+            echo "::error::NDK $NDK_VERSION has no source.properties after installation"
+            exit 1
+          fi
+
+      - name: Build release APK
+        run: |
+          # The default release targets are android-arm, android-arm64 and
+          # android-x64, the same three ABIs as abiFilters in build.gradle.kts.
+          bash tool/ci/run_logged.sh "flutter build apk" flutter build apk --release
+          if [ ! -s "$APK_PATH" ]; then
+            echo "::error::flutter build apk produced no $APK_PATH"
+            exit 1
+          fi
+
+      - name: Inspect APK signature, package ID and libraries
+        run: |
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ -z "$build_tools" ] || [ ! -x "$build_tools/apksigner" ] || \
+            [ ! -x "$build_tools/aapt2" ] || [ ! -x "$build_tools/zipalign" ]; then
+            echo "::error::No Android build-tools with apksigner, aapt2 and zipalign under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          echo "Inspecting with build-tools $(basename "$build_tools")"
+          failed=0
+
+          signature="$RUNNER_TEMP/apksigner.txt"
+          if ! "$build_tools/apksigner" verify --verbose --print-certs "$APK_PATH" > "$signature" 2>&1; then
+            cat "$signature"
+            echo "::error::apksigner verify rejected the release APK"
+            exit 1
+          fi
+          cat "$signature"
+          # Native ELF LOAD alignment alone does not prove APK ZIP alignment.
+          "$build_tools/zipalign" -c -P 16 -v 4 "$APK_PATH"
+          # No release key is configured, so the signer must be the debug key.
+          signer="$(sed -n 's/^Signer #1 certificate DN: //p' "$signature" | sed -n '1p')"
+          if ! grep -q 'CN=Android Debug' "$signature"; then
+            echo "::error::APK signer is '$signer', expected the Android debug key"
+            failed=1
+          fi
+
+          badging="$RUNNER_TEMP/apk-badging.txt"
+          if ! "$build_tools/aapt2" dump badging "$APK_PATH" > "$badging"; then
+            echo "::error::aapt2 could not read the APK manifest"
+            exit 1
+          fi
+          package_line="$(sed -n '/^package: /p' "$badging" | sed -n '1p')"
+          echo "$package_line"
+          package_id="$(printf '%s\n' "$package_line" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          if [ "$package_id" != "$APP_ID" ]; then
+            echo "::error::APK package ID is '$package_id', expected $APP_ID"
+            failed=1
+          fi
+
+          # List once into a file: a pipe into grep -q can fail under pipefail.
+          entries="$RUNNER_TEMP/apk-entries.txt"
+          unzip -Z1 "$APK_PATH" > "$entries"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            for library in libqfli_py.so libflutter.so libapp.so; do
+              if grep -Fxq "lib/$abi/$library" "$entries"; then
+                echo "PASS lib/$abi/$library"
+              else
+                echo "::error::APK is missing lib/$abi/$library"
+                failed=1
+              fi
+            done
+          done
+          abis="$(sed -n 's#^lib/\([^/]*\)/.*#\1#p' "$entries" | LC_ALL=C sort -u | tr '\n' ' ' | sed 's/ $//')"
+          if [ "$abis" != "arm64-v8a armeabi-v7a x86_64" ]; then
+            echo "::error::APK ABI set is '$abis', expected arm64-v8a armeabi-v7a x86_64"
+            failed=1
+          fi
+
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+          {
+            echo "apk_package=$package_id"
+            echo "apk_abis=$abis"
+            echo "apk_signer=$signer"
+            echo "apk_inspected_with=build-tools $(basename "$build_tools")"
+            echo "apk_zip_alignment=zipalign -c -P 16 -v 4 passed"
+          } > "$RUNNER_TEMP/apk-inspection.txt"
+          echo "PASS APK signature, package ID and per-ABI libraries"
+
+      - name: Inspect packaged ELF machine, dependencies and 16 KiB alignment
+        run: |
+          # The Gradle build of libqfli_py.so must keep the native-build.yml guards.
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import zipfile
+
+          readelf = pathlib.Path(os.environ['ANDROID_HOME']) / 'ndk' / os.environ['NDK_VERSION'] / 'toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf'
+          scratch = pathlib.Path(os.environ['RUNNER_TEMP']) / 'apk-elf'
+          scratch.mkdir(parents=True, exist_ok=True)
+          machines = {'arm64-v8a': 'AArch64', 'armeabi-v7a': 'ARM', 'x86_64': 'X86-64'}
+          failures = []
+          with zipfile.ZipFile(os.environ['APK_PATH']) as apk:
+              for abi, machine in machines.items():
+                  library = scratch / f'{abi}-libqfli_py.so'
+                  library.write_bytes(apk.read(f'lib/{abi}/libqfli_py.so'))
+                  report = subprocess.check_output([str(readelf), '-h', '-l', '-d', '-W', str(library)], text=True)
+                  found = re.search(r'^\s*Machine:\s*(.+?)\s*$', report, re.MULTILINE)
+                  actual = found.group(1) if found else ''
+                  # 'ARM' must match the whole field; the other names are distinctive suffixes.
+                  if not (actual == machine or (machine != 'ARM' and actual.endswith(machine))):
+                      failures.append(f'{abi}: ELF machine is {actual!r}, expected {machine}')
+                  needed = set(re.findall(r'\(NEEDED\).*?\[(.*?)\]', report))
+                  unexpected = needed - {'libc.so', 'libm.so', 'libdl.so', 'liblog.so'}
+                  if unexpected:
+                      failures.append(f'{abi}: unexpected dynamic dependencies {sorted(unexpected)}')
+                  loads = [line.split() for line in report.splitlines() if line.strip().startswith('LOAD ')]
+                  if not loads or any(int(fields[-1], 16) < 16384 for fields in loads):
+                      failures.append(f'{abi}: an ELF LOAD segment uses less than 16 KiB alignment')
+                  print(f'{abi}: machine={actual} needed={sorted(needed)} load_segments={len(loads)}')
+          for failure in failures:
+              print(f'::error::libqfli_py.so {failure}')
+          if failures:
+              raise SystemExit(1)
+          print('PASS packaged libqfli_py.so machine, dependencies and 16 KiB ELF alignment')
+          PY
+          echo "apk_libqfli_py_elf=machine, dependencies and 16 KiB LOAD alignment checked for 3 ABIs" \
+            >> "$RUNNER_TEMP/apk-inspection.txt"
+
+      - name: Stage Android artifact
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          package_name="QFLIPyFlow-$version-android.apk"
+          mkdir -p "$RUNNER_TEMP/package"
+          cp "$APK_PATH" "$RUNNER_TEMP/package/$package_name"
+          extra="$RUNNER_TEMP/android-build-info.txt"
+          {
+            # sed reads its whole input, so the version commands never see a closed pipe.
+            echo "java=$(java -version 2>&1 | sed -n '1p')"
+            sed -n 's/^Pkg\.Revision *= *\(.*\)/ndk=\1/p' "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties"
+            echo "cmake=$("$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake" --version | sed -n '1p')"
+            sed -n 's/^distributionUrl=.*gradle-\([0-9.]*\)-.*/gradle=\1/p' android/gradle/wrapper/gradle-wrapper.properties
+            sed -n 's/.*id("com\.android\.application") version "\([^"]*\)".*/android_gradle_plugin=\1/p' android/settings.gradle.kts
+            sed -n 's/.*id("org\.jetbrains\.kotlin\.android") version "\([^"]*\)".*/kotlin=\1/p' android/settings.gradle.kts
+            cat "$RUNNER_TEMP/apk-inspection.txt"
+          } > "$extra"
+          QFLI_SIGNING="$SIGNING_STATE" QFLI_BUILD_INFO_EXTRA="$extra" \
+            bash tool/ci/stage_artifact.sh android "$RUNNER_TEMP/package/$package_name"
+          echo "PACKAGE_NAME=$package_name" >> "$GITHUB_ENV"
+
+      - name: Upload Android package
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-android
+          # Upload paths are relative to the workspace, not the app checkout.
+          path: qfli_python/build/ci-artifacts/app-android/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record Android package-step conclusion
+        if: always()
+        env:
+          PACKAGE_CONCLUSION: ${{ job.status }}
+        run: bash tool/ci/package_conclusion.sh android "$PACKAGE_CONCLUSION"
+
+      - name: Upload Android inspection evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: app-android-evidence
+          path: qfli_python/build/reports/app-android/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Summarize Android artifact
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          {
+            echo "### Android release APK"
+            echo
+            echo "[Download app-android]($ARTIFACT_URL)"
+            echo
+            echo "Contents: $PACKAGE_NAME, BUILD_INFO.txt, SHA256SUMS and licenses."
+            echo
+            echo "ABIs: arm64-v8a, armeabi-v7a and x86_64. Signing: $SIGNING_STATE."
+            echo
+            echo 'Retention: 14 days. This APK is not an AAB or a store release.'
+            echo 'Validation: apksigner verification, package ID, per-ABI libraries and libqfli_py.so ELF checks. Device runtime was not tested.'
+          } >> "$GITHUB_STEP_SUMMARY"

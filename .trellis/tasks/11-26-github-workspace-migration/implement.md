@@ -1,0 +1,97 @@
+# Execution plan
+
+## Current execution authority, 2026-11-27
+
+The brain corrected the earlier pause report: only the low-memory scheduler
+loop stopped; the push gate remains available and is processed per request.
+The user explicitly directed source commit on main and an exact-SHA gate request.
+The old blocked status is archived. Proceed with reviewed source publication
+through the gate, hosted validation and destination comparison. Direct pushes
+and cleanup deletion remain forbidden. Publication alone is not acceptance.
+
+## Phase 1: review gate
+
+- [x] Confirm source/destination paths and Herdr identities.
+- [x] Obtain task-creation consent and create planning artifacts.
+- [x] Dispatch four read-only pi audits using `gpt-6.1-sol`.
+- [x] Consolidate worker evidence and state all unresolved external gates.
+- [x] Complete PRD convergence and curate both context manifests.
+- [x] Present final planning summary and receive implementation approval (user, 2026-11-27).
+- [x] Run `task.py start` only after that approval.
+
+## Phase 2: source and workflow implementation
+
+1. [x] Recheck worker/pane identities and Git status. Assign disjoint files before
+   dispatching implementers; tell every worker to preserve other agents' work.
+2. [ ] Preserve the current dirty source set and all portable progress. Review
+   ignored files, tracked binaries and sensitive configuration explicitly.
+3. [x] Write the cloud-only agent policy. Narrow ignore rules and add portable
+   instructions/specs/progress/helpers. Exclude runtime and private session state.
+4. [x] Reconcile the canonical shared-core path with every CI and helper reference.
+   Coordinate a published core SHA and pin it for hosted validation.
+5. [ ] Complete the existing six-platform packaging work and missing hosted-test
+   gates. Move checksum/package verification onto runners. Prove generated
+   binary replacement before removing any tracked native delivery output.
+6. [x] Fetch live remote heads into isolated remote namespaces. Review unique
+   commits and merge reviewed work onto the candidate branch without force.
+7. [ ] Run read-only diff, static syntax, sensitive-file and staged-inventory checks.
+   Review complete changes with the pi workers. No local build or tests.
+8. [ ] Commit explicit reviewed paths using Conventional Commits without assistant
+   attribution. Inspect outgoing commit messages before each push.
+9. [ ] Fast-forward local main and submit its SHA through the orchestra push gate.
+   Recheck the sole GitHub origin push URL first. Observe hosted runs, fix actual
+   failures within scope, and repeat cloud validation when changes require it.
+10. [ ] Record exact run/commit/artifact evidence. Do not substitute workflow presence
+    for passing native, Flutter, package or test jobs.
+
+## Phase 3: integration and comparison
+
+1. [ ] Verify all available local/remote branch work is included or record a concrete
+   blocked branch. Do not claim all remotes inspected while one is unreachable.
+2. [ ] Verify the gate-published main ref and exact-SHA hosted acceptance. The
+   newer unified directive requires publication before hosted runs. Any new
+   tested-code SHA requires its own validation before destination handoff.
+3. [ ] Commit final portable progress and evidence. Confirm source status is clean.
+4. [ ] Confirm destination has no new authored changes and only GitHub remotes.
+5. [ ] Pull destination using fast-forward-only semantics. Do not reset local work.
+6. [ ] Compare both heads/trees, tracked file inventory/content, portable Trellis
+   inventory, and gitlink metadata. Record expected line-ending differences.
+7. [ ] Recheck that no new build/test outputs appeared in the destination.
+8. [ ] Send a Herdr handoff to the verified destination Codex. Require its read-only
+   acknowledgement before transferring finishing responsibility.
+9. [ ] Deliver scoped source-output cleanup instructions and preservation holds.
+   Inventory only: do not delete source/output files or unregister WSL. Leave
+   later WSL/global-cache decisions to the named product-wide coordinator.
+
+## Local validation allowed
+
+- `git status --porcelain=v1 --untracked-files=all`
+- `git diff --check`, `git diff --cached --stat`, explicit staged file inventory
+- Read-only ref, ancestry, tree, gitlink, file-hash and ignore-rule checks
+- Small static YAML/JSON/text parsing with Python bytecode disabled
+- `python scripts/ste-lint-zh.py <edited-Chinese-file>` when applicable
+- Read-only `gh` status/run/job/artifact metadata; no full package downloads
+
+Never run `flutter test`, `flutter analyze`, native tests, `cmake`, `gradle`,
+`hvigor`, build scripts, dependency installers, or emulator/device operations
+locally. All dynamic validation is dispatched to GitHub-hosted workflows.
+
+## Stop and recovery conditions
+
+- Unreachable remote: record exact endpoint and error, retry boundedly, preserve
+  refs and do not mark complete.
+- Concurrent authored changes: coordinate through Herdr; do not overwrite.
+- Pi concurrency limit: inspect, retry, then compact/new session for turn limits;
+  switch to `deepseek-v4.1-flash` only when requested recovery is exhausted.
+- CI/signing limitation: preserve failing-step evidence and obtain any genuinely
+  missing credential/user decision. Do not weaken runtime/ABI acceptance.
+- Destination divergence: retain both histories and review before integration.
+- WSL/shared cache: no deletion without an identified owner and preservation proof.
+
+## Completion evidence
+
+Record branch coverage, GitHub/source/destination commit/tree IDs, clean status,
+portable-progress inventory, submodule contract, cloud deliverables and remaining
+device/signing gates, worker reviews, Herdr acknowledgement, and cleanup boundaries.
+The destination coordinator owns final wrap-up after handoff; unfinished product
+tasks retain their true status.

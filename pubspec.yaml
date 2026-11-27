@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
 
   qfli_studio_core:
-    path: ../qfli_studio_core
+    path: ../qflistudio-core
 
   qfli_python_native:
     path: native
@@ -28,8 +28,11 @@ dependencies:
   path: ^1.9.1
 
 dependency_overrides:
+  # Root overrides must retain the shared core's tracked vendor patches.
   re_editor:
-    path: ../qfli_studio_core/vendor/re_editor
+    path: ../qflistudio-core/vendor/re_editor
+  xterm:
+    path: ../qflistudio-core/vendor/xterm
 
 dev_dependencies:
   flutter_test:

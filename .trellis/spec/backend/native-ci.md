@@ -37,8 +37,16 @@ python tool/python_native_provenance.py capture|finish|verify <existing argument
 - Select the hosted Mac architecture explicitly. Record `runner_arch` in build
   metadata; runtime tests cover that architecture, while the other macOS slice is
   compiled and inspected. The workflow currently uses `macos-15-intel` with Xcode 16.4.
-- The current origin remote has multiple push URLs. A GitHub-only request must push
-  to the explicit GitHub repository URL, not all configured push destinations.
+- Migration publication uses the orchestra push-gate file. Recheck that its
+  selected remote has exactly the canonical GitHub push URL. Never invoke a
+  direct push or allow a remote with multiple push destinations.
+- Reusable OHOS exports `arm64-artifact-id`. The consumer downloads that exact
+  ID and verifies it before copying the library. Require equality of repository,
+  HEAD/tree, run ID, attempt, MicroPython gitlink and ABI. Reject unlisted files,
+  symlinks, missing checksums, incomplete provenance and mismatched ELF headers.
+- A consumer-only rerun cannot reuse a previous-attempt native artifact. Rebuild
+  producer and consumer in the same attempt. Do not relax attempt matching.
+- See [App CI](./app-ci.md) for platform package/evidence and core input contracts.
 
 ## 4. Validation & Error Matrix
 
@@ -53,13 +61,16 @@ python tool/python_native_provenance.py capture|finish|verify <existing argument
 
 ## 5. Good / Base / Bad Cases
 
-Good: download a run's ABI library and verify SHA256 plus source/toolchain metadata.
+Good: verify ABI members, SHA256 and source/toolchain metadata on the hosted runner;
+retrieve only small evidence metadata locally, not full libraries/packages.
 Base: the Mac debugger suite loads the exact dylib that will be uploaded.
 Bad: call a self-hosted local build a cloud build that saves local disk space.
 
 ## 6. Tests Required
 
-Run actionlint and Bash syntax checks before pushing. Observe actual cloud job results.
+Run actionlint and Bash syntax checks on GitHub-hosted runners. Observe cloud job
+results. Do not install tools, build, test, analyze or download packages locally.
+Follow [Portable Workspace](../guides/portable-workspace.md).
 Check ZIP members, digests and ELF/Mach-O machine identities for published outputs.
 Keep native runtime tests on executable host targets. A successful YAML parse alone
 is not a successful build. Existing unrelated Flutter/device acceptance remains open.

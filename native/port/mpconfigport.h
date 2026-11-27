@@ -29,6 +29,9 @@
 #define MP_WEAK
 #define MP_LIKELY(x) (x)
 #define MP_UNLIKELY(x) (x)
+/* MSVC has no <endian.h> and no ssize_t. Every MSVC target is little-endian. */
+#define MP_ENDIANNESS_LITTLE (1)
+typedef intptr_t ssize_t;
 #endif
 
 #if defined(_WIN32)

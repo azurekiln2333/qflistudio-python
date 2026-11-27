@@ -24,7 +24,8 @@ a small language wrapper around adjacent `qfli_studio_core`; it has no web UI.
 - Keep Python setup in `pythonProfile`, installed before startup. Use
   `toolsPageBuilder`, `runner` and `terminalCommandDelegate` extension points.
 - Shared editor, terminals, navigation, stores and themes live in
-  `../qfli_studio_core/lib/`. Coordinate edits there instead of copying pages.
+  `../qflistudio-core/lib/`. Keep the Dart package name `qfli_studio_core`.
+  Coordinate edits there instead of copying pages.
 - Curriculum source/assets also live in core. Follow
   [Content Code Import](./content-code-import.md).
 - Use `snake_case.dart` filenames, PascalCase public types and `_` private state
@@ -52,8 +53,9 @@ a small language wrapper around adjacent `qfli_studio_core`; it has no web UI.
 
 Read [Python Workflow](./python-workflow.md),
 [Native Startup](./native-startup.md) or the content spec for the affected path.
-Run `flutter analyze` and `flutter test` here; shared changes also need core
-checks. Keep command cwd explicit with several language workspaces open.
+Run `flutter analyze` and `flutter test` only in GitHub-hosted app jobs; shared
+changes also need core checks. Keep runner cwd explicit. Do not bootstrap local
+SDK/dependency caches; follow [Portable Workspace](../guides/portable-workspace.md).
 
 ## 7. Wrong vs Correct
 

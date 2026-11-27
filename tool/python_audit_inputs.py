@@ -30,8 +30,10 @@ def collect_inputs(root: Path, core: Path) -> tuple[dict[str, str], dict[str, st
         "tool/prepare_python_content_audit.py", "tool/python_content_ohos_audit.dart",
         "tool/prepare_python_debugger_audit.py", "tool/python_debugger_ohos_audit.dart",
     ))
-    shared = files(core, ("lib", "vendor/re_editor/lib", "vendor/re_editor/assets"), (
-        "pubspec.yaml", "pubspec.lock", "vendor/re_editor/pubspec.yaml",
+    shared = files(core, (
+        "lib", "vendor/re_editor/lib", "vendor/re_editor/assets", "vendor/xterm/lib",
+    ), (
+        "pubspec.yaml", "pubspec.lock", "vendor/re_editor/pubspec.yaml", "vendor/xterm/pubspec.yaml",
     ))
     return product, shared
 
@@ -78,7 +80,7 @@ def main() -> None:
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     value = json.loads(args.inputs.read_bytes())
-    product_count, core_count = verify_inputs(value, root, root.parent / "qfli_studio_core")
+    product_count, core_count = verify_inputs(value, root, root.parent / "qflistudio-core")
     print(json.dumps({"currentInputsMatch": True, "productFiles": product_count, "coreFiles": core_count}))
 
 

@@ -4,15 +4,24 @@
 
 QFLIPyFlow 是一个 Python 集成开发环境。它面向手机与桌面。应用用内嵌的 MicroPython 引擎运行 Python 代码。应用完全离线。引擎不是 CPython。应用不提供 pip。
 
-本仓库是独立 Git 仓库。运行前请把 `qfli_studio_core` 检出到相邻目录。
+本仓库是独立 Git 仓库。相邻仓库目录为 `qflistudio-core`。Dart 包名与导入名仍为 `qfli_studio_core`。
 
 ```text
 checkout-parent/
-  qfli_studio_core/
-  qfli_python/
+  qflistudio-core/
+  qflistudio-python/
 ```
 
-在本目录运行 `flutter pub get`。再对目标设备运行 `flutter run`。共享编辑器补丁由 `../qfli_studio_core/vendor/re_editor` 提供。
+应用依赖路径为 `../qflistudio-core`。应用在根配置声明两项覆盖：
+
+- 编辑器：`../qflistudio-core/vendor/re_editor`。
+- 终端：`../qflistudio-core/vendor/xterm`。
+
+核心终端组件导入 xterm。组件调用补丁接口 `Terminal.eraseScrollbackOnly()`。请保留这两个已跟踪的目录。依赖包内的覆盖配置不能替代根配置。
+
+云端工作流默认选择核心提交 `476a30acee21dc486ee2849dd8064a7be665e4d5`。该提交已发布。手动输入 `core_ref` 须为完整的 40 位小写提交 SHA。配置步骤检查实际提交是否匹配指定 SHA。该提交不是核心迁移的最终提交。应用锁文件保留原有兼容版本。新增依赖元数据取自该提交的锁文件。其中包括固定提交的 `qfli_git`。云端还原保留 `pubspec-lock.diff` 与 `resolved-pubspec.lock`。锁文件漂移会触发警告。漂移仍须审查。Python 兼容性仍待云端验证。路径一致不能证明兼容性。核心仓库的成功运行也不能证明兼容性。
+
+依赖还原、构建、分析器与测试仅在 GitHub 托管运行器上运行。不要在本机运行这些操作。下文构建与测试命令供云端运行器参考。这些命令不授权本机运行。
 
 ## 功能
 
@@ -57,6 +66,12 @@ Android：`libqfli_py.so` 覆盖 `armeabi-v7a`、`arm64-v8a` 与 `x86_64`。ELF 
 Windows 与 Linux：Windows FFI 冒烟测试通过 34/34 个真实原生用例。Linux C ABI 通过 65/65 个用例，含文件效果与资源清理。Linux 的完整 Flutter 图形界面尚未构建。
 
 iOS 与 macOS：本机没有 Apple 主机与 Xcode。源集成、pod 构建与链接选项未验证。
+
+### 云端 CI 证据
+
+`App hosted checks` 定义三项真实 VM 库覆盖。覆盖路径指向每个 Linux/Windows 作业编译的库。该工作流检出固定的 MicroPython 子模块。源码覆盖检查读取该子模块。工作流定义不是成功运行的证据。
+
+打包工作流保留小型 `app-<platform>-evidence` 产物。暂存成功后，产物包含 `checksums.json`。产物还包含 `BUILD_INFO.txt` 与 `SHA256SUMS`。记录步骤在 `job-status.txt` 写入应用与核心提交。该文件还记录运行 ID、尝试编号与打包步骤状态。GitHub 各平台作业的最终结论才是权威结果。后续上传失败或取消可能改变该结论。包检查不能证明设备或图形界面验收。包检查也不能证明签名或商店验收。工作流契约详见 `tool/ci/README.md`。
 
 ## 离线策略
 

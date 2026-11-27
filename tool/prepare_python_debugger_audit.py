@@ -89,7 +89,7 @@ def prepare(
 ) -> dict:
     root = root.resolve()
     output = output.resolve()
-    core_root = (core_root or root.parent / "qfli_studio_core").resolve()
+    core_root = (core_root or root.parent / "qflistudio-core").resolve()
     if root / "build" not in output.parents:
         raise ValueError("Generated debugger audit files must stay in a subdirectory of ignored build/")
     native_library = native_library.resolve()

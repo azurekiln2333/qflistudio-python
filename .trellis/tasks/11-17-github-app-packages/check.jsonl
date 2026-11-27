@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend scope"}
+{"file":".trellis/spec/backend/native-ci.md","reason":"Hosted CI contracts and required checks"}
+{"file":".trellis/spec/backend/android-build.md","reason":"Android build contracts"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Quality and evidence requirements"}
+{"file":".trellis/tasks/11-17-github-app-packages/research/findings.md","reason":"Facts the workflows must match"}

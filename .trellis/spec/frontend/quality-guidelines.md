@@ -50,9 +50,10 @@ direct package imports require direct pubspec dependencies.
 
 ## 6. Checks Required
 
-Run `flutter analyze` and `flutter test` in the Python app. Use `--no-pub` when
-dependencies are already resolved; avoid concurrent Pub in one package. Format
-changed Dart and inspect owned diffs. Record partial scope/skips accurately.
+Run `flutter analyze` and `flutter test` only in GitHub-hosted Python app jobs.
+Restore dependencies and format Dart on runners, not on this PC. Inspect owned
+diffs locally using the permitted static checks in
+[Portable Workspace](../guides/portable-workspace.md). Record unrun scope accurately.
 Docs-only changes need content/link/diff verification instead of new
 implementation-mirroring tests.
 

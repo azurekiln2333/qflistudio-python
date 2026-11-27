@@ -14,7 +14,7 @@ and `SettingsStore` instances and passes them to `QfliApp`.
 [tools tests](../../../test/python_tools_page_test.dart).
 
 Shared implementation paths are
-`../qfli_studio_core/lib/store/project_store.dart`,
+`../qflistudio-core/lib/store/project_store.dart`,
 `lib/store/settings_store.dart` and `lib/services/example_code_store.dart`.
 Python program files use `native/src/qfli_py_file.c`.
 

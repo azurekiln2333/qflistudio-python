@@ -2,6 +2,8 @@
 *.class
 *.log
 *.pyc
+*.pyo
+**/__pycache__/
 *.swp
 .DS_Store
 .atom/
@@ -80,19 +82,62 @@ app.*.map.json
 /.workbuddy-ai/
 /.zcode/
 
-# Local Trellis/agent runtime metadata. Committed task artifacts remain visible.
-/.agents/
+# Preserve tracked Codex/Trae integration source, not private runtime state.
+/.codex/sessions/
+/.codex/transcripts/
+/.codex/history*
+/.codex/auth*.json
+/.codex/log/
+/.codex/logs/
+/.codex/.cache/
+/.codex/.runtime/
+/.codex/*.sqlite*
+/.trae/sessions/
+/.trae/transcripts/
+/.trae/history*
+/.trae/auth*.json
+/.trae/log/
+/.trae/logs/
+/.trae/.cache/
+/.trae/.runtime/
+/.trae/*.sqlite*
+
+# Portable shared skill source only; no platform/session scaffolding.
+/.agents/*
+!/.agents/skills/
+/.agents/skills/**
+!/.agents/skills/**/
+!/.agents/skills/**/*.md
+/.agents/**/__pycache__/
+/.agents/**/*.pyc
+/.agents/**/.env
+/.agents/**/.env.*
+/.agents/**/credentials*
+/.agents/**/secrets*
+/.agents/**/sessions/
+/.agents/**/transcripts/
+/.agents/**/channels/
+/.agents/**/channel-logs/
+/.agents/**/.runtime/
+/.agents/**/.cache/
+/.agents/**/.backup-*/
+
+# Credentials and private dialogue are not portable source.
+.env
+.env.*
+credentials*
+secrets*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# Local tool state. Portable Trellis source uses .trellis/.gitignore.
 /.dsh/
-/.trellis/.gitignore
 /.trellis/.template-hashes.json
 /.trellis/.version
-/.trellis/agents/
-/.trellis/config.yaml
-/.trellis/scripts/
-/.trellis/spec/
-/.trellis/tasks/00-bootstrap-guidelines/
-/.trellis/workflow.md
-/.trellis/workspace/
 
 # Local diagnostic exports and shell inspection fragments
 /_*.txt

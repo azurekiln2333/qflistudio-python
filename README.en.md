@@ -4,15 +4,19 @@
 
 QFLIPyFlow is a Python IDE for phones and desktops. The app runs Python code with an embedded MicroPython engine. The app is fully offline. The engine is not CPython. The app does not provide pip.
 
-This repository is a standalone Git repository. Check out `qfli_studio_core` next to it before resolving dependencies.
+This repository is a standalone Git repository. Its canonical sibling checkout is `qflistudio-core`. The Dart package/import name stays `qfli_studio_core`.
 
 ```text
 checkout-parent/
-  qfli_studio_core/
-  qfli_python/
+  qflistudio-core/
+  qflistudio-python/
 ```
 
-Run `flutter pub get` here, then `flutter run` for the target device. The shared editor patch comes from `../qfli_studio_core/vendor/re_editor`.
+The app dependency uses `../qflistudio-core`. The app declares both shared-core vendor overrides at the root: `../qflistudio-core/vendor/re_editor` and `../qflistudio-core/vendor/xterm`. Core terminal widgets import xterm and call its patched `Terminal.eraseScrollbackOnly()` API. Keep both tracked vendor directories; dependency-level overrides do not replace these app-level declarations.
+
+Hosted workflows default to published core commit `476a30acee21dc486ee2849dd8064a7be665e4d5`. A manual `core_ref` must be a full lowercase 40-character immutable commit SHA. Setup verifies the checked-out commit against that SHA. This is not the final core migration commit. The app lockfile retains existing compatible versions and adds dependency metadata from that commit's lockfile, including pinned `qfli_git`. Hosted restoration retains `pubspec-lock.diff` and `resolved-pubspec.lock` in diagnostic evidence. Lockfile drift produces a warning; it still requires review. Python compatibility remains pending hosted validation; a matching path or core-only green run does not prove it.
+
+Dependency restoration, builds, analyzers and tests run only on GitHub-hosted runners. Do not run them locally. Build and test commands below are runner references, not permission for local execution.
 
 ## Features
 
@@ -57,6 +61,12 @@ HarmonyOS: The ArkTS/NAPI adapter and the shared C engine are implemented. The 1
 Windows and Linux: The Windows FFI smoke test passed 34/34 real native cases. The Linux C ABI passed 65/65 cases, including file effects and resource cleanup. The full Linux Flutter GUI has not been built.
 
 iOS and macOS: No Apple host or Xcode is available here. Source integration, pod builds and link options are unverified.
+
+### Hosted CI evidence
+
+The `App hosted checks` definition sets all three real-VM library overrides to the library compiled in each Linux/Windows job. It also checks out the pinned MicroPython submodule for source-overlay checks. These definitions are not passing-run evidence.
+
+Package workflows retain small `app-<platform>-evidence` artifacts. After successful staging, they contain `checksums.json`, `BUILD_INFO.txt` and `SHA256SUMS`. A separate `job-status.txt` records the app/core commits, run ID, attempt and package-step status when its recording step runs. The final per-platform GitHub job conclusion is authoritative, including later upload failures or cancellation. Package inspection does not establish device, GUI, signing or store acceptance. Detailed workflow contracts are in `tool/ci/README.md`.
 
 ## Offline policy
 

@@ -47,7 +47,12 @@ The VM, adapter contracts and shipped library must agree.
 
 ## 6. Checks Required
 
-Run applicable commands from this repository:
+Run applicable commands only on GitHub-hosted runners from this repository.
+Follow [Portable Workspace](../guides/portable-workspace.md). Do not run a local
+build, test, analyzer, dependency installer, SDK bootstrap or device operation.
+Local review is limited to permitted source/inventory/hash/static text checks.
+
+Hosted-runner recipes:
 
 ```text
 flutter analyze
@@ -75,8 +80,9 @@ See [OHOS CMake](../../../native/CMakeLists.txt) and
 
 ### Scope and entry points
 
-Use this contract for serialized host verification windows. It does not grant
-native compilation, SDK builds, signing or device operations.
+Use this contract for serialized Windows verification on GitHub-hosted runners.
+It does not grant local host tests, native compilation, SDK builds, signing or
+device operations. Historical local grants/evidence are not reusable permission.
 
 ```python
 run_owned(argv: list[str], *, timeout_seconds: float,
@@ -149,7 +155,7 @@ Required synthetic cases cover live Jobs after root exit, open handles, missing
 identity, failed checks with clean release, missing binaries, test/binary drift,
 final identity-read failure, budget exhaustion, unknown fake commands and guard
 regression. Synthetic results establish decision logic only. Run real Windows
-process controls under a fresh grant before SDK-dependent validation.
+process controls on a GitHub-hosted Windows runner before SDK-dependent validation.
 
 Wrong: the verification child publishes RELEASE while its own root is live.
 Correct: the observer publishes after it observes the managed child's exact

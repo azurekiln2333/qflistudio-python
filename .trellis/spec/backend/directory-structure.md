@@ -32,8 +32,9 @@ The backend is an embedded C VM; this application has no HTTP server.
   `native/tools/build_embed.py`; inspect generated diffs for semantic changes.
 - Keep both ArkTS copies identical. Source-template changes alone do not enter
   the packaged app.
-- Shared project/config/content stores belong to `../qfli_studio_core`, the path
-  dependency in `pubspec.yaml`. Coordinate edits with other language workspaces.
+- Shared project/config/content stores belong to `../qflistudio-core`, the
+  canonical sibling checkout. The Dart package/import name stays `qfli_studio_core`.
+  Coordinate edits with its owner; validate a published immutable revision in CI.
 
 ## 4. Validation & Error Matrix
 
