@@ -22,6 +22,61 @@ const _coreAssets = [
 
 String _digest(List<int> bytes) => sha256.convert(bytes).toString();
 
+// Test-owned multi-file package fixture. These bytes belong to this test only.
+// The pinned core contract (476a30acee21dc486ee2849dd8064a7be665e4d5) and the
+// inspected history ship no pricing fixture for python-example-117, so this
+// synthetic bundle must never stand in for a real packaged asset.
+const _fixtureExampleId = 'python-example-package-fixture';
+// Synthetic topic id; the audit only requires an int, not a shipped topic.
+const _fixtureTopic = 9001;
+const _fixturePackageSource =
+    'from pricing import total\n'
+    '\n'
+    'rows = [("apple", 3, 250), ("pear", 2, 175)]\n'
+    'print(total(rows))\n';
+const _fixturePackageFiles = {
+  'pricing/__init__.py': 'from pricing.totals import total\n',
+  'pricing/totals.py':
+      'def total(rows):\n'
+      '    result = 0\n'
+      '    for _, count, price in rows:\n'
+      '        result += count * price\n'
+      '    return result\n',
+};
+const _fixturePackageOutput = '1100\n';
+
+String _fixtureExamplesSource() => jsonEncode({
+  'schemaVersion': 1,
+  'kind': 'examples',
+  'updatedAt': '2026-11-27',
+  'entries': [
+    {
+      'id': _fixtureExampleId,
+      'language': 'python',
+      'type': 'python',
+      'locale': 'zh-CN',
+      'level': 'advanced',
+      'title': 'Test-owned multi-file package example',
+      'summary': 'Synthetic multi-file import regression fixture',
+      'concepts': ['package', 'relative import'],
+      'source': 'Test-owned fixture',
+      'license': 'Test-owned fixture',
+      'updatedAt': '2026-11-27',
+      'code': _fixturePackageSource,
+      'expectedOutput': _fixturePackageOutput,
+      'inputFixtures': _fixturePackageFiles,
+      'templateType': 'python',
+    },
+  ],
+});
+
+String _fixtureTutorialsSource() => jsonEncode({
+  'schemaVersion': 1,
+  'kind': 'tutorials',
+  'updatedAt': '2026-11-27',
+  'entries': <Object?>[],
+});
+
 Map<String, Object?> _unit(String id, {String output = 'ok\n'}) => {
   'id': id,
   'topic': 1,
@@ -386,7 +441,7 @@ void main() {
         ),
   );
   test(
-    'real adapter→import→embedded input008 and package117 preserve exact fixtures',
+    'real adapter→import→embedded input008 keeps the shipped stdin contract',
     () async {
       final examples = await LocalContentAdapter.loadExamples(
         repository: AssetContentRepository(),
@@ -396,15 +451,16 @@ void main() {
       final input = examples.singleWhere(
         (example) => example.id == 'python-example-008',
       );
-      final package = examples.singleWhere(
+      final external = examples.singleWhere(
         (example) => example.id == 'python-example-117',
       );
       expect(input.inputFixtures, {'stdin': '17\n5\n'});
       expect(input.output, '22\n85\n');
-      expect(
-        package.inputFixtures.keys,
-        containsAll(['pricing/__init__.py', 'pricing/totals.py']),
-      );
+      // Example 117 inspects an installed CPython. It ships no fixtures, so it
+      // is asserted here and never submitted to the embedded runtime.
+      expect(external.inputFixtures, isEmpty);
+      expect(external.code, contains('sys.executable'));
+      expect(external.code, contains('sysconfig'));
       final actualDigests = <String, String>{};
       for (final key in _coreAssets) {
         final bytes = await rootBundle.load('packages/qfli_studio_core/$key');
@@ -413,17 +469,16 @@ void main() {
         );
       }
       final units = [
-        for (final example in [input, package])
-          {
-            'id': '${example.id}:adapter-import',
-            'topic': example == input ? 8 : 117,
-            'kind': 'aggregate-example-through-adapter',
-            'code': example.code,
-            'inputFixtures': example.inputFixtures,
-            'expectedOutput': example.output,
-            'hasBehaviorCheck': true,
-            'runtime': 'embedded',
-          },
+        {
+          'id': '${input.id}:adapter-import',
+          'topic': 8,
+          'kind': 'aggregate-example-through-adapter',
+          'code': input.code,
+          'inputFixtures': input.inputFixtures,
+          'expectedOutput': input.output,
+          'hasBehaviorCheck': true,
+          'runtime': 'embedded',
+        },
       ];
       final inventory = _inventory(units, actualDigests);
       final report = await runPythonContentAudit(
@@ -439,22 +494,102 @@ void main() {
       expect(report['ok'], isTrue, reason: jsonEncode(report));
       expect(report['hostGatePassed'], isTrue);
       expect(report['deviceGatePassed'], isFalse);
-      expect(report['planned'], 2);
-      expect(report['passed'], 2);
+      expect(report['planned'], 1);
+      expect(report['passed'], 1);
       expect(report['omitted'], 0);
-      final imported = cases(report);
-      expect(imported.first['stdout'], ['22', '85']);
+      final imported = cases(report).single;
+      expect(imported['status'], 'pass');
+      expect(imported['exitCode'], 0);
+      expect(imported['stderr'], isEmpty);
+      expect(imported['stdout'], ['22', '85']);
       expect(
-        (imported.first['importedFileSha256'] as Map)['input.txt'],
+        (imported['importedFileSha256'] as Map)['input.txt'],
         _digest(utf8.encode('17\n5\n')),
       );
       expect(
-        (imported.last['importedFileSha256'] as Map).keys,
-        containsAll([
-          'src/main.py',
-          'pricing/__init__.py',
-          'pricing/totals.py',
-        ]),
+        (imported['importedFileSha256'] as Map).keys,
+        unorderedEquals(['src/main.py', 'input.txt']),
+      );
+      expect((report['runtime'] as Map)['transport'], 'ffi');
+    },
+    skip: !File(library).existsSync(),
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'test-owned multi-file package fixture keeps import hashes on a fresh VM',
+    () async {
+      final documents = <String, List<int>>{
+        'assets/content/tutorials.json': utf8.encode(_fixtureTutorialsSource()),
+        'assets/content/examples.json': utf8.encode(_fixtureExamplesSource()),
+        'assets/tutorials/python.json': utf8.encode(
+          '{"schemaVersion":1,"entries":[],"fixture":"test-owned"}',
+        ),
+      };
+      final bundle = _Assets({
+        for (final entry in documents.entries)
+          'packages/qfli_studio_core/${entry.key}': entry.value,
+      });
+      final examples = await LocalContentAdapter.loadExamples(
+        repository: AssetContentRepository(bundle: bundle),
+        language: 'python',
+        productKey: 'pyflow',
+      );
+      expect(examples.map((example) => example.id), [_fixtureExampleId]);
+      final package = examples.single;
+      expect(package.inputFixtures, _fixturePackageFiles);
+      expect(package.code, _fixturePackageSource);
+      expect(package.output, _fixturePackageOutput);
+      final assetDigests = {
+        for (final entry in documents.entries) entry.key: _digest(entry.value),
+      };
+      final units = [
+        {
+          'id': '$_fixtureExampleId:adapter-import',
+          'topic': _fixtureTopic,
+          'kind': 'test-owned-multi-file-package',
+          'code': package.code,
+          'inputFixtures': package.inputFixtures,
+          'expectedOutput': package.output,
+          'hasBehaviorCheck': true,
+          'runtime': 'embedded',
+        },
+      ];
+      final inventory = _inventory(units, assetDigests);
+      final report = await runPythonContentAudit(
+        storage: storage,
+        inventoryJson: inventory,
+        inventorySha256: _digest(utf8.encode(inventory)),
+        assetDigests: assetDigests,
+        assets: bundle,
+        runner: PythonProgramRunner(
+          transport: PythonNativeTransport.ffi,
+          libraryPath: library,
+        ),
+      );
+      expect(report['ok'], isTrue, reason: jsonEncode(report));
+      expect(report['hostGatePassed'], isTrue);
+      expect(report['deviceGatePassed'], isFalse);
+      expect(report['planned'], 1);
+      expect(report['passed'], 1);
+      expect(report['omitted'], 0);
+      final imported = cases(report).single;
+      expect(imported['status'], 'pass');
+      expect(imported['exitCode'], 0);
+      expect(imported['stderr'], isEmpty);
+      expect(imported['stdout'], ['1100']);
+      expect(imported['importedFileSha256'], {
+        'src/main.py': _digest(utf8.encode(_fixturePackageSource)),
+        'pricing/__init__.py': _digest(
+          utf8.encode(_fixturePackageFiles['pricing/__init__.py']!),
+        ),
+        'pricing/totals.py': _digest(
+          utf8.encode(_fixturePackageFiles['pricing/totals.py']!),
+        ),
+      });
+      expect(
+        (imported['fixtureSha256'] as Map)['pricing/totals.py'],
+        _digest(utf8.encode(_fixturePackageFiles['pricing/totals.py']!)),
       );
       expect((report['runtime'] as Map)['transport'], 'ffi');
     },

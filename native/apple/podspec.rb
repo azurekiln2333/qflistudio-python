@@ -61,7 +61,7 @@ module QfliPythonNative
     spec.static_framework = true
     spec.libraries = 'm', 'pthread'
     spec.compiler_flags = '-Wno-unused-parameter -Wno-error=format-security'
-    spec.pod_target_xcconfig = {
+    pod_target_xcconfig = {
       'DEFINES_MODULE' => 'NO',
       'GCC_C_LANGUAGE_STANDARD' => 'gnu99',
       'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) NDEBUG MICROPY_GCREGS_SETJMP=1 MICROPY_NLR_SETJMP=1',
@@ -77,12 +77,13 @@ module QfliPythonNative
     when :ios
       spec.dependency 'Flutter'
       spec.platform = :ios, '13.0'
-      spec.pod_target_xcconfig['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'i386'
+      pod_target_xcconfig['EXCLUDED_ARCHS[sdk=iphonesimulator*]'] = 'i386'
     when :macos
       spec.dependency 'FlutterMacOS'
       spec.platform = :osx, '10.15'
     else
       raise "Unsupported CocoaPods platform: #{platform}"
     end
+    spec.pod_target_xcconfig = pod_target_xcconfig
   end
 end

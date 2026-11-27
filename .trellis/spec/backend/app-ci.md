@@ -82,6 +82,23 @@ pre-upload status file while its final job failed.
 
 ## 6. Tests Required
 
+Restore must preserve the committed dependency graph, including dependency
+classification. Review the retained runner lock diff before updating metadata;
+do not weaken the unchanged-lock gate or run a local solver. A dev dependency
+with an override can resolve as `direct dev` while retaining its vendor path.
+
+Widget tests that require the phone Home/Editor routes must pass
+`formFactor: AppFormFactor.phone` to `QfliApp`. Core layout resolution uses the
+host operating system; `TargetPlatformVariant` and viewport size alone do not
+select the phone route. Keep existing route and state assertions intact.
+
+Content integration tests must retain real asset/import/runtime assertions.
+If an expectation does not match published core data, verify its authored
+history with the core owner. Test the real shipped contract and preserve
+package import/runtime coverage in a separately named test-owned fixture.
+Never present fixture data as shipped assets, skip the integration case, or
+send CPython-only examples to the embedded runtime.
+
 Hosted workflow lint uses checksum-pinned actionlint 1.7.12 and Bash syntax
 checks. Run all app-check jobs, native handoff/provenance negative tests, native
 target workflows and all six package targets at the exact candidate SHA.

@@ -45,9 +45,11 @@ does not execute or authorize those future operations.
   release evidence and private monitor exports. Do not blanket-delete it.
 - Keep `.git/`, all worktrees, source files and portable Trellis files until
   acceptance and handoff. Do not use `git clean` or `reset --hard`.
-- Keep `ohos/entry/libs/`: its ARM64 library is currently tracked. Require
-  successful hosted replacement, backup, explicit untracking and another
-  validated source commit before removing the inherited delivery artifact.
+- Keep the local `ohos/entry/libs/` original and its independent backup. The
+  inherited ARM64 library was removed from the Git index after hosted
+  replacement passed in app-OHOS run 45961737696, attempt 1. No local binary
+  was deleted. Require the post-untracking commit to pass a fresh hosted
+  app-OHOS run before migration acceptance; any later cleanup is separate.
 - Keep ignored archive snapshots/review tools and cited logs until their
   preservation disposition is recorded. Private dialogue stays unopened and
   outside Git. See `recovery/README.md` for reviewed source copies.
@@ -70,3 +72,14 @@ File lengths are not measured reclaimable disk space.
 
 Python owns none of these images. Do not start, terminate, unregister, move or
 delete them as part of Python migration. WSL deletion has no Git rollback.
+
+## Inherited native library preservation
+
+The original `ohos/entry/libs/arm64-v8a/libqfli_py.so` has 2,553,760 bytes and
+SHA256 `3d00d2f0b907e29427fc598d7286390e1eababad614b49be626b2636edabb7ff`.
+Its independent copy and manifest live under
+`_migration-backup/qflistudio-python-20261127/inherited-native/` outside Git.
+The original remains ignored in the source workspace. The hosted consumer
+requires the exact native artifact, verifies provenance, copies it, compares
+the copy, and checks its loadable segments in the HAP. There is no fallback
+to the inherited file. See [first hosted evidence](hosted-0bf2f38.md).

@@ -295,3 +295,27 @@ Publication authority correction, 2026-11-27: the brain confirmed that only the
 scheduler loop stopped; the push gate remains available per request. The user
 directed commit on main and exact-SHA gate submission. The earlier blocked status
 was archived. Resume publication and hosted validation; retain all cleanup holds.
+
+## Session 9: Published migration and hosted repair cycle
+
+**Date**: 2026-11-27
+**Task**: [GitHub workspace migration](../../tasks/11-26-github-workspace-migration/prd.md)
+**Branch**: `main`
+**Published commit**: `0bf2f3805966d2c4381612dd17250b17d7a94237`
+
+The exact-SHA gate passed and all nine workflows ran. Native Android/Apple/OHOS
+and app Android/Linux/macOS/OHOS passed. Actual host logs confirm Dart 3.11.5
+under the pinned Flutter OHOS revision. App-check, Windows and iOS failed;
+the source repair cycle remains active. See the
+[run/job/artifact ledger](../../tasks/11-26-github-workspace-migration/research/hosted-0bf2f38.md).
+
+Repairs address resolver lock metadata, one analyzer conditional, MSVC stdio
+constants, CocoaPods configuration assignment and explicit phone test layout.
+Core history confirms example 117 never provided the assumed package fixture;
+test shipped content honestly and retain package VM coverage with a separately
+named fixture. Core stays pinned to 476a30a under the consumer-first ruling.
+
+The inherited OHOS SO is backed up and untracked after hosted replacement
+success; no local file was deleted. The next hosted run must regenerate it from
+a clean checkout. Source/target parity, final CI and target acknowledgement
+remain open. No local product builds/tests or dependency tools ran.

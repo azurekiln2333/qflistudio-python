@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qfli_python/app_startup.dart';
 import 'package:qfli_python/main.dart' show pythonProfile;
 import 'package:qfli_studio_core/app.dart';
+import 'package:qfli_studio_core/layout/app_form_factor.dart';
 import 'package:qfli_studio_core/pages/home_page.dart';
 import 'package:qfli_studio_core/services/app_backup_service.dart';
 import 'package:qfli_studio_core/services/app_restore_gate.dart';
@@ -397,6 +398,7 @@ void main() {
             store: projectStore,
             auth: authStore,
             settings: settingsStore,
+            formFactor: AppFormFactor.phone,
             ready: ready,
           ),
           store: projectStore,

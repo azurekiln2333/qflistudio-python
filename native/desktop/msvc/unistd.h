@@ -7,5 +7,6 @@
 #define QFLI_PY_MSVC_UNISTD_H
 
 #include <io.h>
+#include <stdio.h>
 
 #endif

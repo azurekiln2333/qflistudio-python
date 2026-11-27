@@ -179,3 +179,40 @@ authority/documentation corrections. Four Pi were idle/done. Source origin still
 has exactly one canonical GitHub fetch and push URL. No active Git hook or custom
 hooksPath was found. Continue the approved gate/hosted-validation sequence; older
 pause paragraphs above are historical and superseded by this correction.
+
+## Published baseline and hosted repair cycle
+
+The reviewed 214 paths were committed as
+`0bf2f3805966d2c4381612dd17250b17d7a94237` and local main fast-forwarded.
+The orchestra gate passed with no warnings/problems and published that exact
+SHA to GitHub. Source was clean; tree was
+`67ca6cae1cf6688f4fb77ef3f7e62ffcffedd6c9`. All nine workflows ran on push.
+See [exact hosted evidence](hosted-0bf2f38.md) for final jobs and artifact IDs.
+
+Native targets and four app platforms passed; app-check, Windows and iOS
+exposed concrete source/contract failures. Minimal repairs preserve assertions
+and lock/provenance gates. The core owner confirmed example 117 is CPython,
+not a shipped pricing package; package VM coverage uses an explicit test-owned
+fixture. The 17:00 core-last ruling retains published core 476a30a and defers
+the final CORE_REF bump to a later wave, without blocking this migration.
+
+Hosted OHOS replacement passed before inherited SO untracking. Its original
+and independent hash-verified backup remain; the next commit must prove clean
+hosted regeneration with no tracked SO. Destination still waits for final
+exact-SHA acceptance. No local build, test, package download or deletion ran.
+
+### Repair review before second publication
+
+The four Pi scopes completed bounded static review of the minimal repairs,
+documentation and workflow triggers. The final content test uses a distinct
+test-owned ID and topic 9001. Its injected bundle follows the immutable core
+schema, while shipped 008/117 checks still read real assets. Both FFI cases
+assert exit 0, empty stderr, exact stdout and imported-file digests. There is
+no new unconditional skip or expected failure. Hosted jobs must confirm both
+cases execute with the fresh library rather than skip.
+
+The committed lock candidate SHA256 is
+`cd825fceb44a7d01d2c3096118fa9e78c8699474e1c8fd73bbe1fd1f811b623e`, matching
+the prior Linux resolver evidence. Static diff/JSON/path and credential-pattern
+checks found no blocker. Native path changes trigger all nine workflows; the
+next published SHA, not this static review, must pass every required job.

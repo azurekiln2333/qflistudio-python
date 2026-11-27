@@ -11,6 +11,7 @@ import 'package:qfli_python/main.dart';
 import 'package:qfli_python/python_runner.dart';
 import 'package:qfli_python/python_tools_page.dart';
 import 'package:qfli_studio_core/app.dart';
+import 'package:qfli_studio_core/layout/app_form_factor.dart';
 import 'package:qfli_studio_core/models/project.dart';
 import 'package:qfli_studio_core/pages/home_page.dart';
 import 'package:qfli_studio_core/pages/offline_tool_pages.dart';
@@ -1027,7 +1028,12 @@ void main() {
       });
 
       await tester.pumpWidget(
-        QfliApp(store: store, auth: auth, settings: settings),
+        QfliApp(
+          store: store,
+          auth: auth,
+          settings: settings,
+          formFactor: AppFormFactor.phone,
+        ),
       );
       await _pumpUntil(
         tester,

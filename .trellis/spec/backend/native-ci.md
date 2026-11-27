@@ -68,6 +68,17 @@ Bad: call a self-hosted local build a cloud build that saves local disk space.
 
 ## 6. Tests Required
 
+The private MSVC `unistd.h` compatibility header supplies `<io.h>` and
+`<stdio.h>`. MicroPython stream code includes `unistd.h` and uses standard
+`SEEK_SET`/`SEEK_CUR`; retain those definitions without patching regenerated
+vendor C files or suppressing compiler errors.
+
+Build CocoaPods target configuration in a local hash and assign it through
+`spec.pod_target_xcconfig = config`. The attribute writer does not imply a
+supported getter. Add platform exclusions to the local hash before assignment;
+preserve compiler, header, linker and deployment settings. Validate both Apple
+package jobs after changing their shared helper.
+
 Run actionlint and Bash syntax checks on GitHub-hosted runners. Observe cloud job
 results. Do not install tools, build, test, analyze or download packages locally.
 Follow [Portable Workspace](../guides/portable-workspace.md).
@@ -87,4 +98,7 @@ Correct: compile with the matching iPhoneOS/iPhoneSimulator SDK and package dist
 device and simulator slices in an XCFramework. Inspect platform and architecture metadata.
 
 Wrong: delete all ohos/entry/libs files because .gitignore mentions that directory.
-Correct: check git ls-files; the ARM64 libqfli_py.so is tracked in this repository.
+Correct: check git ls-files and preservation evidence. The migration untracks
+the inherited ARM64 library only after verified hosted replacement and an
+independent backup, while retaining both local copies. Require a clean hosted
+checkout of the post-untracking commit to regenerate and package the library.

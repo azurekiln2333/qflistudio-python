@@ -473,10 +473,12 @@ Future<Map<String, Object?>> runPythonDebuggerAudit({
     await tracker.settle();
     final existing = cases.map((record) => record['name']).toSet();
     for (final (name, _) in scenarios) {
-      if (!existing.contains(name)) cases.add({'name': name,
-        'status': 'unavailable', 'error': prerequisites
-          ? 'Not started after earlier case failure or unsettled execution'
-          : 'Preflight failed; no debug program submitted'});
+      if (!existing.contains(name)) {
+        cases.add({'name': name,
+          'status': 'unavailable', 'error': prerequisites
+            ? 'Not started after earlier case failure or unsettled execution'
+            : 'Preflight failed; no debug program submitted'});
+      }
     }
     report['sessions'] = sessions.map((session) => session.summary()).toList();
     report['pendingOperations'] = tracker.pendingLabels;

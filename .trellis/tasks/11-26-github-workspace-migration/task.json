@@ -12,15 +12,15 @@
   "assignee": "lichengyu",
   "createdAt": "2026-11-26",
   "completedAt": null,
-  "branch": "ci/app-packages-20261117",
+  "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "0bf2f3805966d2c4381612dd17250b17d7a94237",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "2026-11-27 brain correction: only scheduler loop stopped; push gate remains available per request. User directed reviewed source commit on main and exact-SHA gate request. Previous blocked status archived. Hosted acceptance, tracked SO replacement and final source/GitHub/target comparison remain open. See research/execution-evidence.md and research/source-cleanup.md.",
+  "notes": "Published reviewed source via exact-SHA gate. First hosted evidence and minimal repairs are in research/hosted-0bf2f38.md. Core-last decision retains 476a30acee21dc486ee2849dd8064a7be665e4d5; later CORE_REF bump is follow-up, not blocker. Hosted repair acceptance, clean OHOS regeneration after inherited SO untracking, source/target comparison and handoff remain open. No local builds/tests or deletion.",
   "meta": {}
 }

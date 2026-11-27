@@ -23,7 +23,7 @@ and cleanup deletion remain forbidden. Publication alone is not acceptance.
 
 1. [x] Recheck worker/pane identities and Git status. Assign disjoint files before
    dispatching implementers; tell every worker to preserve other agents' work.
-2. [ ] Preserve the current dirty source set and all portable progress. Review
+2. [x] Preserve the current dirty source set and all portable progress. Review
    ignored files, tracked binaries and sensitive configuration explicitly.
 3. [x] Write the cloud-only agent policy. Narrow ignore rules and add portable
    instructions/specs/progress/helpers. Exclude runtime and private session state.
@@ -34,17 +34,22 @@ and cleanup deletion remain forbidden. Publication alone is not acceptance.
    binary replacement before removing any tracked native delivery output.
 6. [x] Fetch live remote heads into isolated remote namespaces. Review unique
    commits and merge reviewed work onto the candidate branch without force.
-7. [ ] Run read-only diff, static syntax, sensitive-file and staged-inventory checks.
+7. [x] Run read-only diff, static syntax, sensitive-file and staged-inventory checks.
    Review complete changes with the pi workers. No local build or tests.
-8. [ ] Commit explicit reviewed paths using Conventional Commits without assistant
+8. [x] Commit explicit reviewed paths using Conventional Commits without assistant
    attribution. Inspect outgoing commit messages before each push.
-9. [ ] Fast-forward local main and submit its SHA through the orchestra push gate.
+9. [x] Fast-forward local main and submit its SHA through the orchestra push gate.
    Recheck the sole GitHub origin push URL first. Observe hosted runs, fix actual
    failures within scope, and repeat cloud validation when changes require it.
 10. [ ] Record exact run/commit/artifact evidence. Do not substitute workflow presence
     for passing native, Flutter, package or test jobs.
 
 ## Phase 3: integration and comparison
+
+First publication `0bf2f3805966d2c4381612dd17250b17d7a94237` passed the gate.
+Its initial hosted failures are recorded in `research/hosted-0bf2f38.md`;
+corrective source and exact-new-SHA validation remain in progress. Core-last
+authority requires retaining published core 476a30a for this consumer wave.
 
 1. [ ] Verify all available local/remote branch work is included or record a concrete
    blocked branch. Do not claim all remotes inspected while one is unreachable.
