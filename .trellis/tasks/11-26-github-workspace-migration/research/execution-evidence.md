@@ -323,3 +323,43 @@ and the portable hosted ledger; source completes those and hosted verifier
 test wiring before review and explicit-path commit. The old blocked receipt
 was archived as blocked-2 per the ruling. Python still counts as migrated for
 core release. Exact repaired-SHA hosted acceptance remains open.
+
+## Published source repair and changed-SHA handoff
+
+The source committed the 25 reviewed paths as
+`dd2b0dbb2a79cf3cdb54bd19bf092f9ec1fa54cb`, tree
+`5a2ece9455474078923e687554865ba9b1d64e56`. The gate passed on
+2026-11-27 at 23:24:36 +08:00 with no problems or warnings. GitHub main
+independently matched. Source stayed clean through the target handoff.
+
+Target retained stash `6eb824ccd666b77707445b0773c83e26158b8bc3`, pulled
+ff-only and acknowledged the exact commit/tree, clean main and sole GitHub
+origin. Full read-only parity covered 998 identical index entries, 997 regular
+files and 341 Trellis files: 94 raw-identical files and 903 EOL-only files,
+with no missing files or normalized differences. Ten unchanged target stdlib
+files still had CRLF checkout bytes despite the new LF attributes. Their raw
+manifest equality is false; source assets all match. Normalized parity must
+not imply byte identity. The target remains untouched pending a bounded ruling.
+
+The single observer reported all nine attempt-1 workflows complete: eight
+successes and Windows app-check failure. App runs: checks `46024657025`,
+Android `46024656761`, Apple `46024656827`, Linux `46024656659`, OHOS
+`46024656991` and Windows `46024656892`. The coordinator dispatched only the
+missing standalone native workflows: Android `46025600900`, Apple
+`46025616131`, OHOS `46025625353`; each is bound to this exact commit.
+
+Windows job `140592812466` passed strict asset-byte preflight, unchanged lock,
+fresh native build, 30 debugger cases, 34 FFI smoke cases, analyzer, 38 Python
+regressions and four overlay checks. The seven new runner containment cases
+executed and passed. Both hosts passed 35 early CI negative tests. The printed
+base64 asset was 3440 bytes with its expected digest and zero CRLF sequences.
+Linux job `140592812564` passed its Flutter suite with 254 passes and 11 skips.
+
+Windows Flutter reported 262 passes and three failures: the debugger audit
+pending Stop/dispose case, the local package compiled-path expectation, and
+the module audit's `statistics.singleton` assertion. The first two source
+traces expose canonical-path mismatches in test expectations/doubles. They
+are deterministic contract failures, not infrastructure retries. Statistics
+source triage and detailed artifact evidence remain in progress. All six
+packages and standalone native workflows succeeded; those results do not
+override failing app-check. No device, GUI or signing acceptance is implied.

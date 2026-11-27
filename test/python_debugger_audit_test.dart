@@ -259,11 +259,13 @@ class _ControlledDebugger implements StudioDebugger {
 class _Session implements DebugSession {
   _Session(DebugLaunchRequest request, {required this.settleOnDispose,
     bool paused = true, this.stalledCancel = false}) {
+    // Real debugger frames use canonical paths, including Windows TEMP aliases.
+    final entry = File(request.entryFilePath).resolveSymbolicLinksSync();
     _snapshot = DebugSnapshot(sessionId: id, revision: 1,
       phase: paused ? DebugPhase.paused : DebugPhase.running,
       pauseToken: paused ? DebugPauseToken(sessionId: id, generation: 1) : null,
       frames: paused ? [DebugFrame(id: '1:0', threadId: 'main', name: '<module>',
-        location: DebugSourceLocation(filePath: request.entryFilePath, line: 1))] : []);
+        location: DebugSourceLocation(filePath: entry, line: 1))] : []);
   }
   final bool settleOnDispose;
   final bool stalledCancel;

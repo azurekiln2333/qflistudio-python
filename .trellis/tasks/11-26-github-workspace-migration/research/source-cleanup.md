@@ -120,3 +120,18 @@ After source gate PASS, target creates `python pre-ff repair copy` with
 pulls ff-only and compares HEAD/tree. Record the resulting stash object ID
 in the external progress receipt; it does not exist yet at this source review.
 The existing source stash and every earlier preservation hold remain intact.
+
+After gate publication of `dd2b0dbb2a79cf3cdb54bd19bf092f9ec1fa54cb`, the
+target completed that stash and ff-only pull. Retain target stash object
+`6eb824ccd666b77707445b0773c83e26158b8bc3`, named `python pre-ff repair copy`.
+It preserves 18 tracked repair paths and three untracked files. The target
+acknowledged the exact commit/tree and clean status; independent read-only
+metadata confirmed the stash. Never drop it. No cleanup was performed.
+
+The full tracked comparison at that snapshot found expected EOL-only
+differences, including ten stdlib assets that retained old CRLF checkout bytes
+after the attribute-only update. Their normalized contents match, but their
+raw manifest hashes do not. Keep this separate from clean Git status. No target
+refresh was performed during inspection; the source coordinator requested a
+bounded ruling before any target refresh. This caveat does not authorize
+discarding target work, changing Git history or deleting preserved files.

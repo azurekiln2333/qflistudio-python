@@ -184,7 +184,11 @@ void main() {
       );
       expect(checked.compatible, isTrue, reason: checked.message);
       expect(project.listSync(), isEmpty, reason: 'check must not write files');
-      expect(compiled.single, p.join(project.path, 'lib', 'hello.py'));
+      // The service locks and checks source under the canonical project root.
+      expect(
+        compiled.single,
+        p.join(project.resolveSymbolicLinksSync(), 'lib', 'hello.py'),
+      );
       final result = await install(file, version: '1.2.0');
       expect(result.success, isTrue, reason: result.message);
       expect(installed('hello.py').readAsStringSync(), 'VALUE = 42\n');

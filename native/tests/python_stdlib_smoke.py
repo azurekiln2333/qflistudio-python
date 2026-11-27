@@ -16,7 +16,10 @@ def _check(name, condition):
 
 
 def _equal(name, actual, expected):
-    _check(name, actual == expected)
+    equal = actual == expected
+    if not equal:
+        raise AssertionError(name + " actual=" + repr(actual) + " expected=" + repr(expected))
+    _check(name, equal)
 
 
 def _raises(name, kind, function, *args, **kwargs):
@@ -345,9 +348,14 @@ def test_statistics():
     _raises("statistics.unsupported-type", TypeError, s.mean, ["1"])
     _raises("statistics.geometric-domain", s.StatisticsError, s.geometric_mean, [0, 1])
     _raises("statistics.harmonic-domain", s.StatisticsError, s.harmonic_mean, [-1, 0])
-    for function in (s.mean, s.fmean, s.median, s.median_low, s.median_high,
-                     s.pvariance, s.pstdev, s.geometric_mean, s.harmonic_mean):
-        _equal("statistics.singleton", function([5]), 0 if function in (s.pvariance, s.pstdev) else 5)
+    for name, function in (("mean", s.mean), ("fmean", s.fmean),
+                           ("median", s.median), ("median_low", s.median_low),
+                           ("median_high", s.median_high),
+                           ("pvariance", s.pvariance), ("pstdev", s.pstdev),
+                           ("geometric_mean", s.geometric_mean),
+                           ("harmonic_mean", s.harmonic_mean)):
+        _equal("statistics.singleton." + name, function([5]),
+               0 if function in (s.pvariance, s.pstdev) else 5)
     _equal("statistics.pvariance.mu", s.pvariance([1, 3], 2), 1)
     _equal("statistics.variance.xbar", s.variance([1, 3], 2), 2)
     _raises("statistics.mode.unhashable", TypeError, s.mode, [[]])
