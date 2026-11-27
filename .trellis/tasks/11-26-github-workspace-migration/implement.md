@@ -9,6 +9,13 @@ The old blocked status is archived. Proceed with reviewed source publication
 through the gate, hosted validation and destination comparison. Direct pushes
 and cleanup deletion remain forbidden. Publication alone is not acceptance.
 
+The 18:50 ci-decoupled ruling supersedes the ordering below: synchronize the
+published snapshot, compare clean copies and obtain destination acknowledgment
+without waiting for CI. Record migrated.json separately from done.json. One Pi
+observes CI; retry infrastructure-only failed jobs once, then repair repeated
+configuration failures. Migration-caused code/dependency failures still require
+source fixes and a new gate request. Never interpret migrated.json as CI PASS.
+
 ## Phase 1: review gate
 
 - [x] Confirm source/destination paths and Herdr identities.

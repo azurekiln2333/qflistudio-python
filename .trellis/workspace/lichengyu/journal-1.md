@@ -319,3 +319,11 @@ The inherited OHOS SO is backed up and untracked after hosted replacement
 success; no local file was deleted. The next hosted run must regenerate it from
 a clean checkout. Source/target parity, final CI and target acknowledgement
 remain open. No local product builds/tests or dependency tools ran.
+
+Follow-up: published repair `57c50fa` passed all native workflows and five app
+platforms. Linux checks passed; Windows package restoration hit long Git paths
+twice. The ci-decoupled ruling allowed verified source/target synchronization
+and target acknowledgment at that SHA while CI repair continued. The new
+Windows setup and real package-compiler library override preserve the gates.
+See [repair evidence and migration snapshot](../../tasks/11-26-github-workspace-migration/research/hosted-57c50fa.json)
+and the execution evidence. Final CI acceptance remains separate.

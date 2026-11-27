@@ -82,6 +82,16 @@ pre-upload status file while its final job failed.
 
 ## 6. Tests Required
 
+On Windows hosted runners, enable `git config --global core.longpaths true`
+before shared checkout and package restoration. Pinned Git dependencies may
+contain long preserved source paths. A `Filename too long` checkout failure
+requires runner configuration; never delete dependency preservation files.
+
+Real compiler tests must honor non-empty `QFLI_PYTHON_TEST_LIBRARY` before
+the historical Windows DLL fallback, matching the library freshly compiled
+by the current host job. Keep real compiler/no-execution and rollback assertions.
+An absent fallback remains an explicit skipped gate, not VM acceptance.
+
 Restore must preserve the committed dependency graph, including dependency
 classification. Review the retained runner lock diff before updating metadata;
 do not weaken the unchanged-lock gate or run a local solver. A dev dependency

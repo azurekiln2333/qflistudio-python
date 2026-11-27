@@ -1,0 +1,265 @@
+{
+  "repo": "qflistudio-python",
+  "sha": "57c50fab2a2193cb35ed601be7d11b73f5b4d1f9",
+  "tree": "84cd310bb159e3cb6b8b9bb17883169e7f1cdf3f",
+  "core": "476a30acee21dc486ee2849dd8064a7be665e4d5",
+  "core_tree": "356cc7e32077f58f7a8a0448910f0de988ba90e5",
+  "flutter": "3.41.10-ohos-1.0.1",
+  "flutter_revision": "adaf911c35c9136a7d18fc424d714c9ec7724e60",
+  "dart": "3.11.5",
+  "micro_python_gitlink": "ecfdd5d6f9be971852003c2049600dc7b3e2a838",
+  "attempt": 1,
+  "evidence_source": "Four Herdr Pi observed exact-head GitHub metadata and hosted logs; package archives were not downloaded locally.",
+  "runs": [
+    {
+      "workflow": "app-check.yml",
+      "id": 45981004956,
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "id": 140444583502,
+          "name": "workflow lint",
+          "conclusion": "success"
+        },
+        {
+          "id": 140444583963,
+          "name": "Linux",
+          "conclusion": "success"
+        },
+        {
+          "id": 140444583952,
+          "name": "Windows",
+          "conclusion": "failure",
+          "cause": "Pinned Git dependency checkout Filename too long; pub get exit69"
+        }
+      ]
+    },
+    {
+      "workflow": "native-build.yml",
+      "id": 45981004857,
+      "conclusion": "success",
+      "jobs": [
+        140444583518,
+        140444584048,
+        140444584074
+      ]
+    },
+    {
+      "workflow": "native-apple.yml",
+      "id": 45981004939,
+      "conclusion": "success",
+      "jobs": [
+        140444583361,
+        140444583631
+      ]
+    },
+    {
+      "workflow": "native-ohos.yml",
+      "id": 45981005076,
+      "conclusion": "success",
+      "jobs": [
+        140444583516
+      ]
+    },
+    {
+      "workflow": "app-android.yml",
+      "id": 45981004878,
+      "conclusion": "success",
+      "jobs": [
+        140444583522
+      ]
+    },
+    {
+      "workflow": "app-linux.yml",
+      "id": 45981004879,
+      "conclusion": "success",
+      "jobs": [
+        140444584085
+      ]
+    },
+    {
+      "workflow": "app-windows.yml",
+      "id": 45981004937,
+      "conclusion": "failure",
+      "jobs": [
+        140444583776
+      ],
+      "cause": "Pinned dependency Git checkout Filename too long; no Windows package"
+    },
+    {
+      "workflow": "app-apple.yml",
+      "id": 45981004984,
+      "conclusion": "success",
+      "jobs": [
+        140444583685,
+        140444583877
+      ]
+    },
+    {
+      "workflow": "app-ohos.yml",
+      "id": 45981004938,
+      "conclusion": "success",
+      "jobs": [
+        140444584269,
+        140445928411
+      ]
+    }
+  ],
+  "checks": {
+    "linux": "Lock guard passed; C smoke100; native debugger30; Dart FFI32; analyzer clean; Flutter246 passed/12 skipped; Python38; CI negative25; overlay4. Both shipped008 and test-owned package FFI cases actually executed.",
+    "windows": "Setup failed; no lock/native/analyzer/tests acceptance. Failed jobs rerun once per ci-decoupled directive; attempt2 pending.",
+    "native": "Android3 ABIs ELF/dependency/16KiB checks passed; Apple device/simulator/platform/universal checks and macOS30 debugger tests passed; standalone OHOS both ABIs passed provenance and25 negative cases.",
+    "ohos": "No tracked SO in candidate. Fresh producer/consumer same run45981004938 attempt1 verified exact commit/tree/gitlink. HAP loadable segments match producer after stripping.",
+    "warnings": "Native warnings remain: Android superfluous open mode argument, OHOS toolchain and register-capture warnings, CMake deprecations, Apple no-symbol notices. No warning bypass introduced.",
+    "gap": "test/python_packages_test.dart ignores fresh-host override and skips Linux compiler case. Narrow repair preserved for follow-up."
+  },
+  "limits": [
+    "Android debug-key APK",
+    "iOS unsigned IPA",
+    "OHOS unsigned HAP",
+    "macOS ad-hoc/not notarized",
+    "Linux/Windows unsigned",
+    "No device/GUI/keyring/store/distribution-signing acceptance",
+    "Artifacts expire2026-12-11; archive digests differ from member digests"
+  ],
+  "artifacts": [
+    {
+      "name": "checks-linux",
+      "id": 15189082752,
+      "archive_sha256": "87f616122b17933dfecde3828be4aaa3bda147e2bb062df850cdeefb5dd5f244"
+    },
+    {
+      "name": "checks-windows",
+      "id": 15189202368,
+      "archive_sha256": "14867bae765c473ed9ccb204c169eadebe1a85837c4abfe1a3cd3297af842646"
+    },
+    {
+      "name": "native-android-arm64-v8a",
+      "id": 15189606394,
+      "archive_sha256": "d5c21b76cb290607f0dedfd38e71dc9bf04f9114ecd93deb766d42fdabdc9957"
+    },
+    {
+      "name": "native-android-armeabi-v7a",
+      "id": 15188389997,
+      "archive_sha256": "9813216f9ad971c1f7a7ba362cf361ae0993fe8f633f7b8245a9ef1885ed2a8b"
+    },
+    {
+      "name": "native-android-x86_64",
+      "id": 15189102326,
+      "archive_sha256": "1fa9626075a37015cbbfc290a5f5a4f4312fb22f0096664e9acc62e3abc93af2"
+    },
+    {
+      "name": "native-macos-universal",
+      "id": 15189606427,
+      "archive_sha256": "fc59f669417e8abdd0536d558b2f73d43dde8e3ec416edbf191e8f643a49c991"
+    },
+    {
+      "name": "native-ios-xcframework",
+      "id": 15188932590,
+      "archive_sha256": "a9e4335e0aa52d5f44233269f301ff4cde41b65e5ab37fa83820006ab84aa6bb"
+    },
+    {
+      "name": "native-ohos-arm64-v8a-standalone",
+      "id": 15189886212,
+      "archive_sha256": "118e2c3c71ff90d0049afe6d4cb1f5e97f3d39c10adf04b63d4cc042081a7de9"
+    },
+    {
+      "name": "native-ohos-x86_64-standalone",
+      "id": 15189012728,
+      "archive_sha256": "392ff24fa45dba47058bc63fe0551f5c41ffbf44b7150c5eed4e064969b2d172"
+    },
+    {
+      "name": "app-android",
+      "id": 15189132704,
+      "archive_sha256": "2c6db239e1359cd3458a9057d4deef47bd7b5ae2cd207403e85e9c1bd5d6ecd7"
+    },
+    {
+      "name": "app-android-evidence",
+      "id": 15188958277,
+      "archive_sha256": "e3199def354ff9af380c98d506145647814d5912e30c5713cfa0afa600d89677"
+    },
+    {
+      "name": "app-linux",
+      "id": 15189726459,
+      "archive_sha256": "581aff1afb1262a7647841c2fc2c97dc9c081f3ccea150937e93e36e76dd4120"
+    },
+    {
+      "name": "app-linux-evidence",
+      "id": 15190150325,
+      "archive_sha256": "7b2cf0c0d6a30eae4ae5220ecaf1f8f0eb773ab44185ef8bd3f9f21b9a0a5382"
+    },
+    {
+      "name": "app-windows-evidence",
+      "id": 15189956130,
+      "archive_sha256": "a2bcb81a863b3749b446bcae934c570f5464e6af029dee30e7915a01c2ffe188"
+    },
+    {
+      "name": "app-macos",
+      "id": 15189347457,
+      "archive_sha256": "2eb87ca98548b8f43d3deb9a1955c7b0a16ea18c3f1ca75bc0f489f6a8547288"
+    },
+    {
+      "name": "app-macos-evidence",
+      "id": 15189656899,
+      "archive_sha256": "313f5aafec69aa776d9302ffff1353240ceea816cc36577f7e5cc87428e8ad9f"
+    },
+    {
+      "name": "app-ios",
+      "id": 15190510075,
+      "archive_sha256": "32318e24507420442bb0d85480d6afcfbaa53af08da00570eaba1696858f8e76"
+    },
+    {
+      "name": "app-ios-evidence",
+      "id": 15188814847,
+      "archive_sha256": "e3fe078de68b012cc2fc8c0ed070606970a02f73f75905180608561704d04acd"
+    },
+    {
+      "name": "native-ohos-arm64-v8a-app-producer",
+      "id": 15188524834,
+      "archive_sha256": "cc28056cef3877f16f77d9a650376e878c3122cb40d250746c46e97ca110b948"
+    },
+    {
+      "name": "native-ohos-x86_64-app-producer",
+      "id": 15189961081,
+      "archive_sha256": "6020f8bf56c1371405382c7ab0635e9a7ab1955c8293bea01af622068ec73679"
+    },
+    {
+      "name": "app-ohos",
+      "id": 15189083246,
+      "archive_sha256": "b7c735fce01e3512c0fe8f5579dca24583ddf3aa5c28eb0e144c37a274ef0a18"
+    },
+    {
+      "name": "app-ohos-evidence",
+      "id": 15189382477,
+      "archive_sha256": "a5fe1122d61a62711e5339755c8a99606d1db20cb4d2cef2c8ea72b51629c7fb"
+    }
+  ],
+  "retry": {
+    "attempt": 2,
+    "runs": [
+      {
+        "id": 45981004956,
+        "job": 140459634876,
+        "conclusion": "failure"
+      },
+      {
+        "id": 45981004937,
+        "job": 140459634586,
+        "conclusion": "failure"
+      }
+    ],
+    "cause": "Same pinned qflistudio-git checkout Filename too long; one infrastructure retry exhausted",
+    "artifacts": [
+      {
+        "name": "checks-windows",
+        "id": 15191097400,
+        "archive_sha256": "679aebdc77947f1e9db8ffd1a0488ea5addd85295fc7c2da887dbd5e7ec52023"
+      },
+      {
+        "name": "app-windows-evidence",
+        "id": 15191861192,
+        "archive_sha256": "fd5e3e108d5de6821a376612dbf9220a9a9e9a7822ce8ef87e691272b63de54e"
+      }
+    ]
+  }
+}

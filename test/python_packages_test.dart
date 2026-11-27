@@ -948,7 +948,12 @@ void main() {
     },
   );
 
-  final nativeDll = p.absolute('native/build/windows/qfli_py_ffi.dll');
+  final libraryOverride = Platform.environment['QFLI_PYTHON_TEST_LIBRARY'];
+  final nativeDll = p.absolute(
+    libraryOverride != null && libraryOverride.isNotEmpty
+        ? libraryOverride
+        : 'native/build/windows/qfli_py_ffi.dll',
+  );
   test(
     'real embedded compiler accepts source and rejects syntax without execution',
     () async {

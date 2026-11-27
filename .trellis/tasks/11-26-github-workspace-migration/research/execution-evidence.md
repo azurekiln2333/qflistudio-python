@@ -216,3 +216,29 @@ The committed lock candidate SHA256 is
 the prior Linux resolver evidence. Static diff/JSON/path and credential-pattern
 checks found no blocker. Native path changes trigger all nine workflows; the
 next published SHA, not this static review, must pass every required job.
+
+## Published repair and decoupled migration snapshot
+
+The gate published `57c50fab2a2193cb35ed601be7d11b73f5b4d1f9`, tree
+`84cd310bb159e3cb6b8b9bb17883169e7f1cdf3f`, at 18:18:37 +08:00. All standalone
+native workflows and five platform packages passed. Linux app-check passed,
+including the two real content FFI cases and the unchanged-lock gate. Windows
+checks/package restoration failed while Git checked out pinned qfli_git source
+with long paths. The one permitted failed-job retry also failed on attempt 2.
+See [hosted ledger](hosted-57c50fa.json). The next repair enables Windows Git
+long paths and binds the real package-compiler test to the fresh host library.
+
+Under the 18:50 ci-decoupled ruling, the coordinator pulled the target using
+fast-forward-only semantics without waiting for CI. Source and target were clean
+at this exact SHA/tree. All 993 index entries, 992 regular files and 338 Trellis
+files matched after CRLF normalization; 899 differences were line endings only.
+The MicroPython gitlink matched; the target submodule remains uninitialized.
+Target origin has only the canonical GitHub fetch/push URL. The committed agent
+policy matches the parent cloud-only policy. Destination Codex acknowledged the
+SHA/tree, hosted-only work, inventory-only cleanup and separate future core bump.
+
+The orchestra migrated.json records this snapshot separately from unfinished
+CI acceptance. At snapshot time two future repair files were explicitly held in
+stash `ebe6c85d16af409dc2d421c58619c0dcb95aaf06`; both were then restored for the
+next reviewed source commit. No pending source was discarded or represented as
+already published. Repeat target synchronization/ack only when the SHA changes.
