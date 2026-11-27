@@ -135,3 +135,14 @@ multi-value inputs retain the existing logarithmic calculation. A needless
 Windows. Preserve the exact singleton smoke assertion rather than widening
 its tolerance. Every authored asset edit must update both module and global
 manifest digests from the exact LF bytes and pass hosted byte verification.
+
+## Existing checkout byte materialization
+
+An attribute-only LF rule can leave an unchanged asset's inherited CRLF bytes
+in an existing checkout. Validate actual worktree bytes against committed
+manifest hashes after a pull; clean status and normalized parity are insufficient.
+When target writes are prohibited, a reviewed source comment documenting the
+LF/hash contract can create new blobs for ordinary ff-only materialization.
+Keep ASTs/docstrings unchanged, update both digest declarations and qualify
+upstream provenance for the comment-only addition. Recheck bytes after pulling;
+do not treat an expected checkout rewrite as evidence that it occurred.

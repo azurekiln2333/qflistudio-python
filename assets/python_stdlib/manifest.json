@@ -204,7 +204,7 @@
       "files": [
         {
           "path": "string.py",
-          "sha256": "b172526030d482c6fda2915b7089ae86e38af6c4464d5053c46c6964b0573e02"
+          "sha256": "03ea1250cb6ea0d796797b35c290e42e22295a6b8d7ae779fef5ec4af11e0f12"
         }
       ],
       "license": "MIT",
@@ -225,7 +225,7 @@
       "files": [
         {
           "path": "textwrap.py",
-          "sha256": "81e5dc5d0e832b7ba6b9cda5cea29a3310f4f566c88c3c3c46069436e3c4afa7"
+          "sha256": "0ab5777ceb08aec27cf140d76eda4932bd7817bbb63678115591ac5e56cb76e0"
         }
       ],
       "license": "MIT",
@@ -267,11 +267,11 @@
     },
     {
       "path": "string.py",
-      "sha256": "b172526030d482c6fda2915b7089ae86e38af6c4464d5053c46c6964b0573e02"
+      "sha256": "03ea1250cb6ea0d796797b35c290e42e22295a6b8d7ae779fef5ec4af11e0f12"
     },
     {
       "path": "textwrap.py",
-      "sha256": "81e5dc5d0e832b7ba6b9cda5cea29a3310f4f566c88c3c3c46069436e3c4afa7"
+      "sha256": "0ab5777ceb08aec27cf140d76eda4932bd7817bbb63678115591ac5e56cb76e0"
     }
   ]
 }

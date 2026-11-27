@@ -1,5 +1,20 @@
 # GitHub source reconciliation and clean workspace migration
 
+## Current migration checkpoint, November 28
+
+The gate-published d55fc12 snapshot has successful nine-workflow / sixteen-job
+hosted results and clean exact-SHA target parity. The current source follow-up
+only adds LF/hash comments to string.py and textwrap.py, their manifest digests,
+and provenance/evidence documentation so the target can pull new blobs. ASTs
+and assertions are unchanged. Source remains sole author/gate, target only
+pulls ff-only, both repair stashes remain retained, and cleanup is inventory-only.
+
+Before completion, require the new exact SHA's gate PASS, target clean SHA/tree
+ACK, all ten actual asset hashes and hosted nine-workflow artifact evidence.
+Record final status externally without changing the already validated SHA.
+The following sections retain historical decisions and checklist snapshots;
+current evidence is in research/execution-evidence.md and the external receipts.
+
 ## Goal
 
 Preserve authored source and portable Trellis progress in GitHub `main`.

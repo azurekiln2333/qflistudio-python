@@ -396,3 +396,40 @@ before statistics.py, with index/refs/config/stash unchanged. It was not
 accepted. The target owner must preserve its binary patch and named retained
 stash, then pull the gate-passed source with `--ff-only` and acknowledge SHA,
 tree and clean status. No additional target byte refresh is authorized.
+
+## All-green source repair and remaining target byte materialization
+
+`d55fc12531c936a6e8d21c8598770997d930e67a`, tree
+`fa5888be0a72334e186432d9706c069d429cdb94`, passed the ordinary gate and all
+nine workflows / sixteen jobs at attempt 1. Windows app-check run `46056531500`,
+job `140700262718`, passed all 265 Flutter tests, including the real module
+and package audit. Linux passed 254 tests with 11 reported skips. Exact
+singleton equality and every existing assertion were retained. All six package
+jobs passed. See [d55fc12 evidence](hosted-d55fc12.json).
+
+All 23 expected artifacts were present at the exact SHA. Twenty-one archive
+digests matched upload logs. Two app-iOS comparisons remained metadata-only
+after two log-storage EOF failures, although build, inspection, staging and
+both uploads succeeded. This is an evidence retrieval limit, not a failed job
+or a verified checksum mismatch. No archives were downloaded.
+
+Target acknowledged a clean ff-only pull at the same SHA/tree, with sole
+GitHub origin and both retained repair stashes. Full parity covered 999 equal
+index entries, 998 regular files and 342 Trellis files: 102 raw-identical and
+896 EOL-only, with zero missing or normalized differences. Eight strict stdlib
+assets matched their pinned blobs and manifest; string.py and textwrap.py
+still retained inherited CRLF bytes. Clean Git status did not prove those
+raw hashes. No further target byte overwrite or index normalization was used.
+
+The source-only follow-up adds one LF/raw-manifest comment to each unchanged
+asset and updates its two digest declarations. The string provenance table
+records the comment-only local addition. Complete ASTs and docstrings remain
+identical; no runtime, test assertion or license changes. This creates changed
+source blobs for the normal gate and target ff-only pull under existing LF
+attributes. Independent static AST/hash/JSON/whitespace review passed. Final
+candidate publication, raw-byte read-back and exact-SHA CI remain required.
+
+Keep core476a30a, source/backup/stash preservation, and inventory-only cleanup.
+The final external migrated/done receipt binds final SHA, target acknowledgment,
+parity and hosted evidence without a later evidence-only source commit changing
+that accepted SHA. Device, GUI, signing and the later core-bump wave stay separate.

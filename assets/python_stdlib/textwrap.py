@@ -1,3 +1,4 @@
+# Keep this bundled source LF-only: manifest.json verifies its raw bytes.
 """Plain text wrapping for the embedded VM. MIT; Qfli contributors.
 
 wrap/fill collapse whitespace; supports width, initial/subsequent indentation

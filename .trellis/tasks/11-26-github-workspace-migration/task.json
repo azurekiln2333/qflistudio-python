@@ -15,12 +15,12 @@
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+  "commit": "d55fc12531c936a6e8d21c8598770997d930e67a",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Source sole writer/gate. Published4504f01/tree69264e83 completed8/9 workflows and15/16 jobs; all six packages passed, Windows checks sole failure geometric_mean singleton actual4.999999999999999 expected5. Canonical test repairs no longer fail. Assertion-preserving singleton implementation and both manifest digests statically reviewed; next exact-SHA hosted gate pending. Target completed target-clean ruling at4504f01 with clean main and sole GitHub origin, retained patch SHA e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 and new stash c74ed424491c84f9e7ed9d278f322fa322b33675 plus prior6eb824ccd666b77707445b0773c83e26158b8bc3. Three CRLF target assets remain a raw-byte caveat. Core476a30a retained. No baseline Windows exemption, local product execution or cleanup claimed.",
+  "notes": "Published d55fc12/treefa5888be has9/9workflow and16/16job success; Windows265Flutter passed including real module audit. Target clean exactSHA/tree ACK and full999index parity recorded;8/10raw assets match. Source-only comment/hash/provenance follow-up for inheritedCRLF string/textwrap preserves fullAST/docstrings/assertions and requires final gate/pull/raw-byte/hosted evidence. d55artifact21/23upload crosschecks passed;2iOSlog comparisons unavailable afterEOF, no failed job. Source sole writer/gate, target onlyff-only pulls, both stashes retained. Core476a30a fixed; cleanup/device/signing separate.",
   "meta": {}
 }

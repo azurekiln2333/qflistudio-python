@@ -13,7 +13,7 @@ Commit: `90028be0829c6e988b5e239b28f39fb91b6b20e2` (2026-10-12).
 | File | Upstream path and version | Changes |
 | --- | --- | --- |
 | bisect.py | python-stdlib/bisect/bisect.py, 0.5.0 | Unmodified. CPython-derived bisection implementation. |
-| string.py | python-stdlib/string/string/__init__.py, 0.2.0 | Unmodified; flattened module, no templatelib dependency. |
+| string.py | python-stdlib/string/string/__init__.py, 0.2.0 | Qfli adds an LF/raw-byte manifest comment only; flattened module, no templatelib dependency. |
 | itertools.py | python-stdlib/itertools/itertools.py, 0.2.3 | Reworked slicing and independent tee cursors; added selection/product helpers; finite exhaustion and negative argument checks. |
 | functools.py | python-stdlib/functools/functools.py, 0.1.0 | Removed dummy wraps/update_wrapper; fixed reduce's empty and explicit-None cases; deterministic cache keys, typed keys, zero capacity and eviction. |
 
