@@ -1,0 +1,2365 @@
+{
+  "schema_version": 1,
+  "repo": "azurekiln2333/qflistudio-python",
+  "sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+  "tree": "69264e83e835429c9c245c05ea151a259fa62127",
+  "core": {
+    "sha": "476a30acee21dc486ee2849dd8064a7be665e4d5",
+    "tree": "356cc7e32077f58f7a8a0448910f0de988ba90e5"
+  },
+  "microPythonGitlink": "ecfdd5d6f9be971852003c2049600dc7b3e2a838",
+  "flutter": {
+    "version": "3.41.10-ohos-1.0.1",
+    "framework": "adaf911c35c9136a7d18fc424d714c9ec7724e60",
+    "engine": "9161402dc0e134b3fb5adee5046b6e84b1a5e1c1",
+    "dart": "3.11.5",
+    "devtools": "2.54.1"
+  },
+  "runs": [
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011737",
+      "id": 46048011737,
+      "name": "Native Android build",
+      "path": ".github/workflows/native-build.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:15:40Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011738",
+      "id": 46048011738,
+      "name": "Native OHOS build",
+      "path": ".github/workflows/native-ohos.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:17:57Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011630",
+      "id": 46048011630,
+      "name": "App Linux package",
+      "path": ".github/workflows/app-linux.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:17:39Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011819",
+      "id": 46048011819,
+      "name": "App OHOS package",
+      "path": ".github/workflows/app-ohos.yml",
+      "referenced_workflows": [
+        {
+          "path": "azurekiln2333/qflistudio-python/.github/workflows/native-ohos.yml@4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "ref": "refs/heads/main",
+          "sha": "4504f01ad5414e9108ca397b02a003b37fd3546f"
+        }
+      ],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:21:09Z"
+    },
+    {
+      "conclusion": "failure",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011873",
+      "id": 46048011873,
+      "name": "App hosted checks",
+      "path": ".github/workflows/app-check.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:21:33Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011813",
+      "id": 46048011813,
+      "name": "App Windows package",
+      "path": ".github/workflows/app-windows.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:19:14Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011846",
+      "id": 46048011846,
+      "name": "App Android package",
+      "path": ".github/workflows/app-android.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:19:14Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011998",
+      "id": 46048011998,
+      "name": "Native Apple build",
+      "path": ".github/workflows/native-apple.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:23:37Z"
+    },
+    {
+      "conclusion": "success",
+      "created_at": "2026-11-27T18:14:58Z",
+      "event": "push",
+      "head_branch": "main",
+      "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+      "html_url": "https://github.com/azurekiln2333/qflistudio-python/actions/runs/46048011821",
+      "id": 46048011821,
+      "name": "App Apple packages",
+      "path": ".github/workflows/app-apple.yml",
+      "referenced_workflows": [],
+      "run_attempt": 1,
+      "status": "completed",
+      "updated_at": "2026-11-27T18:24:53Z"
+    }
+  ],
+  "jobs": {
+    "46048011737": [
+      {
+        "completed_at": "2026-11-27T18:15:39Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030858,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Android armeabi-v7a library",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out tracked native inputs",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install pinned Android build tools",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build Android native library",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect ELF dependencies and 16 KiB alignment",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Android artifact",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify complete Android artifact checksums on the hosted runner",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Android native library",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Android artifact",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out tracked native inputs",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:15:37Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031196,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Android x86_64 library",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out tracked native inputs",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install pinned Android build tools",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build Android native library",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect ELF dependencies and 16 KiB alignment",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Android artifact",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify complete Android artifact checksums on the hosted runner",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Android native library",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Android artifact",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out tracked native inputs",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:15:38Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031314,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Android arm64-v8a library",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out tracked native inputs",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install pinned Android build tools",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build Android native library",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect ELF dependencies and 16 KiB alignment",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Android artifact",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify complete Android artifact checksums on the hosted runner",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Android native library",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Android artifact",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out tracked native inputs",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 19,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011738": [
+      {
+        "completed_at": "2026-11-27T18:17:57Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030568,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "OpenHarmony arm64 and x86_64",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out the pinned MicroPython source",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up host Python",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify native handoff regression cases on the hosted runner",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install build tools",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Download and verify the official OpenHarmony SDK",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect arm64-v8a",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload arm64-v8a library and evidence",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect x86_64",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload x86_64 library and evidence",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Require both ABI builds to pass",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up host Python",
+            "number": 21,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out the pinned MicroPython source",
+            "number": 22,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 23,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011630": [
+      {
+        "completed_at": "2026-11-27T18:17:38Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030388,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Linux x64 deb and tar.gz",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install Linux desktop build tools",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build Linux release bundle",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect Linux bundle",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Package deb and tar.gz",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect Linux packages",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Linux artifact",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Linux packages",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record Linux package-step conclusion",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Linux inspection evidence",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Linux artifact",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 25,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 26,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 27,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011819": [
+      {
+        "completed_at": "2026-11-27T18:17:27Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031174,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "native / OpenHarmony arm64 and x86_64",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out the pinned MicroPython source",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up host Python",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify native handoff regression cases on the hosted runner",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install build tools",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Download and verify the official OpenHarmony SDK",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect arm64-v8a",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload arm64-v8a library and evidence",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect x86_64",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload x86_64 library and evidence",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Require both ABI builds to pass",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up host Python",
+            "number": 21,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out the pinned MicroPython source",
+            "number": 22,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 23,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:21:09Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140673105303,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "OHOS unsigned HAP",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:17:30Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Download this run's verified native output",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify exact-source native handoff and stage runtime",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install the command-line tools prerequisite",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install HarmonyOS command-line tools",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify command-line tools layout and API level",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "OHOS channel behavior with SDK compiler and platform doubles",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Remove local signing from the runner's build profile",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build unsigned release HAP",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Show hvigor logs after a failed build",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect HAP entries, bundle name and libraries",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage OHOS artifact",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload OHOS package",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record OHOS package-step conclusion",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload OHOS inspection and handoff evidence",
+            "number": 17,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize OHOS artifact",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 35,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 36,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 37,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011873": [
+      {
+        "completed_at": "2026-11-27T18:17:11Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030700,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "linux analyzer, native and Flutter tests",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app and pinned vendor sources",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Python for CI negative tests",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "CI handoff and packaging negative tests",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up pinned Flutter and shared core",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Require unchanged committed dependency lockfile",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Linux native prerequisites and C smoke",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build fresh host FFI library",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Real native debugger regressions",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Real Dart FFI smoke",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Flutter analyzer",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Full Flutter tests with fresh native library",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Python real-VM and audit regressions",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Pinned vendor source-overlay checks",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Windows owned-process synthetic controls",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record exact hosted check inputs",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize per-platform check conclusion",
+            "number": 17,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload small diagnostic reports",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up pinned Flutter and shared core",
+            "number": 34,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Python for CI negative tests",
+            "number": 35,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app and pinned vendor sources",
+            "number": 36,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 37,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:15:07Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031121,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Hosted workflow and shell syntax checks",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out workflow sources",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install checksum-pinned workflow checker on the runner",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check workflow definitions and Bash syntax",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out workflow sources",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 9,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:21:32Z",
+        "conclusion": "failure",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031327,
+        "labels": [
+          "windows-2022"
+        ],
+        "name": "windows analyzer, native and Flutter tests",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:49Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app and pinned vendor sources",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Python for CI negative tests",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "CI handoff and packaging negative tests",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up pinned Flutter and shared core",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Require unchanged committed dependency lockfile",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Linux native prerequisites and C smoke",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build fresh host FFI library",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Real native debugger regressions",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Real Dart FFI smoke",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Flutter analyzer",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "failure",
+            "name": "Full Flutter tests with fresh native library",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Python real-VM and audit regressions",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Pinned vendor source-overlay checks",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Windows owned-process synthetic controls",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record exact hosted check inputs",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize per-platform check conclusion",
+            "number": 17,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload small diagnostic reports",
+            "number": 18,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up pinned Flutter and shared core",
+            "number": 34,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Post Set up Python for CI negative tests",
+            "number": 35,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app and pinned vendor sources",
+            "number": 36,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 37,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011813": [
+      {
+        "completed_at": "2026-11-27T18:19:13Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031006,
+        "labels": [
+          "windows-2022"
+        ],
+        "name": "Windows x64 installer and zip",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:10Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build Windows release",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Locate MSVC inspection tools and runtime",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect release directory and native library",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Assemble package directory with the MSVC runtime",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Create portable zip",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build installer with Inno Setup",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect portable zip and installer",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Install silently and inspect installed files",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Windows artifact",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Windows packages",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record Windows package-step conclusion",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Windows inspection evidence",
+            "number": 15,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Windows artifact",
+            "number": 16,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 31,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 32,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 33,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011846": [
+      {
+        "completed_at": "2026-11-27T18:19:13Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030734,
+        "labels": [
+          "ubuntu-22.04"
+        ],
+        "name": "Android release APK",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Select JDK 17 and install pinned Android build tools",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build release APK",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect APK signature, package ID and libraries",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect packaged ELF machine, dependencies and 16 KiB alignment",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Stage Android artifact",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Android package",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record Android package-step conclusion",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Android inspection evidence",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Android artifact",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 23,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 24,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 25,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011998": [
+      {
+        "completed_at": "2026-11-27T18:21:22Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031260,
+        "labels": [
+          "macos-15-intel"
+        ],
+        "name": "Apple ios native library",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:20:28Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out tracked native inputs",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up host Python",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect native libraries",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify complete Apple artifact checksums on the hosted runner",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Apple native library and evidence",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up host Python",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out tracked native inputs",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 13,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:23:36Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031694,
+        "labels": [
+          "macos-15-intel"
+        ],
+        "name": "Apple macos native library",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:22:50Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out tracked native inputs",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up host Python",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build and inspect native libraries",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Verify complete Apple artifact checksums on the hosted runner",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Apple native library and evidence",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up host Python",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out tracked native inputs",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 13,
+            "status": "completed"
+          }
+        ]
+      }
+    ],
+    "46048011821": [
+      {
+        "completed_at": "2026-11-27T18:22:47Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672030496,
+        "labels": [
+          "macos-15-intel"
+        ],
+        "name": "macOS ad-hoc DMG",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:01Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Show Apple toolchain",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build iOS release app",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Inspect iOS app",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Package and stage unsigned IPA",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build macOS release app",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect macOS app",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Package and stage DMG",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Apple package",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record per-platform Apple package-step conclusion",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload per-platform Apple inspection evidence",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Apple artifact",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 27,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 28,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 29,
+            "status": "completed"
+          }
+        ]
+      },
+      {
+        "completed_at": "2026-11-27T18:24:52Z",
+        "conclusion": "success",
+        "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+        "id": 140672031000,
+        "labels": [
+          "macos-15-intel"
+        ],
+        "name": "iOS unsigned IPA",
+        "run_attempt": 1,
+        "started_at": "2026-11-27T18:15:03Z",
+        "status": "completed",
+        "steps": [
+          {
+            "conclusion": "success",
+            "name": "Set up job",
+            "number": 1,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Check out app",
+            "number": 2,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Set up Flutter and shared core",
+            "number": 3,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Show Apple toolchain",
+            "number": 4,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Build iOS release app",
+            "number": 5,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Inspect iOS app",
+            "number": 6,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Package and stage unsigned IPA",
+            "number": 7,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Build macOS release app",
+            "number": 8,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Inspect macOS app",
+            "number": 9,
+            "status": "completed"
+          },
+          {
+            "conclusion": "skipped",
+            "name": "Package and stage DMG",
+            "number": 10,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload Apple package",
+            "number": 11,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Record per-platform Apple package-step conclusion",
+            "number": 12,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Upload per-platform Apple inspection evidence",
+            "number": 13,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Summarize Apple artifact",
+            "number": 14,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Set up Flutter and shared core",
+            "number": 27,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Post Check out app",
+            "number": 28,
+            "status": "completed"
+          },
+          {
+            "conclusion": "success",
+            "name": "Complete job",
+            "number": 29,
+            "status": "completed"
+          }
+        ]
+      }
+    ]
+  },
+  "artifacts": {
+    "46048011737": [
+      {
+        "created_at": "2026-11-27T18:15:36Z",
+        "digest": "sha256:6ff28306820c73d28b24ef8a564df2f6e2f0ca06a7a747ec7fa37a70d59055f6",
+        "expired": false,
+        "expires_at": "2026-12-11T18:15:35Z",
+        "id": 15223620658,
+        "name": "native-android-armeabi-v7a",
+        "size_in_bytes": 874086,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011737,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030858
+      },
+      {
+        "created_at": "2026-11-27T18:15:37Z",
+        "digest": "sha256:ceae1d5076cceefc7c353fdb26bf6cd1d65910671aefc2605cf7dd0f3dfd7297",
+        "expired": false,
+        "expires_at": "2026-12-11T18:15:36Z",
+        "id": 15223107813,
+        "name": "native-android-arm64-v8a",
+        "size_in_bytes": 987177,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011737,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031314
+      },
+      {
+        "created_at": "2026-11-27T18:15:35Z",
+        "digest": "sha256:be300c879bbc672233fcc34a9c8a8e6ecd8c478c7ff1df5111be1ddb4aa75eab",
+        "expired": false,
+        "expires_at": "2026-12-11T18:15:34Z",
+        "id": 15222673974,
+        "name": "native-android-x86_64",
+        "size_in_bytes": 976068,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011737,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031196
+      }
+    ],
+    "46048011738": [
+      {
+        "created_at": "2026-11-27T18:17:52Z",
+        "digest": "sha256:91ec7a3ccf8bb43733a20193bf85edd3de65cdc8106dc23d30043ef295d847a0",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:50Z",
+        "id": 15223675910,
+        "name": "native-ohos-x86_64",
+        "size_in_bytes": 1252140,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011738,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030568
+      },
+      {
+        "created_at": "2026-11-27T18:17:32Z",
+        "digest": "sha256:741ab29bcd992c9f6ccfcfb3ab3e7377fafe30d80490aaedf62c44ee4f7b0d4a",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:30Z",
+        "id": 15222059101,
+        "name": "native-ohos-arm64-v8a",
+        "size_in_bytes": 1265650,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011738,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030568
+      }
+    ],
+    "46048011630": [
+      {
+        "created_at": "2026-11-27T18:17:32Z",
+        "digest": "sha256:24888ab0be2a832820d41de9404f7a1507dbaa11722ec29b0205d2443ace0bbd",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:31Z",
+        "id": 15222594482,
+        "name": "app-linux-evidence",
+        "size_in_bytes": 9318,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011630,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030388
+      },
+      {
+        "created_at": "2026-11-27T18:17:31Z",
+        "digest": "sha256:a3e49153e6f4badfcead30ae89933666ed73e5337a86e73d79bdacff65a35fd6",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:28Z",
+        "id": 15222349727,
+        "name": "app-linux",
+        "size_in_bytes": 53689145,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011630,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030388
+      }
+    ],
+    "46048011819": [
+      {
+        "created_at": "2026-11-27T18:21:02Z",
+        "digest": "sha256:c87a6651d1f40cc9c75feac035d6be1f73a0176bd4840956fd6db11073a044a8",
+        "expired": false,
+        "expires_at": "2026-12-11T18:20:59Z",
+        "id": 15223746239,
+        "name": "app-ohos",
+        "size_in_bytes": 18422524,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011819,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140673105303
+      },
+      {
+        "created_at": "2026-11-27T18:17:07Z",
+        "digest": "sha256:b1e414156ddd8bc3219b74a2ecf4f130e00a169abbee0f1a62fe2bebf10e2670",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:07Z",
+        "id": 15223322855,
+        "name": "native-ohos-arm64-v8a",
+        "size_in_bytes": 1265654,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011819,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031174
+      },
+      {
+        "created_at": "2026-11-27T18:17:23Z",
+        "digest": "sha256:e0d6281d282f0f1b847c1baa9e7676239190b09a5c8b4d0f2198f7807b24aa1f",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:22Z",
+        "id": 15223187914,
+        "name": "native-ohos-x86_64",
+        "size_in_bytes": 1252141,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011819,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031174
+      },
+      {
+        "created_at": "2026-11-27T18:21:04Z",
+        "digest": "sha256:78e1b9108f83cf1fb98a89cfed4516f33d3f03db3022f147c8cfa4b23ffab746",
+        "expired": false,
+        "expires_at": "2026-12-11T18:21:02Z",
+        "id": 15222039503,
+        "name": "app-ohos-evidence",
+        "size_in_bytes": 387222,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011819,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140673105303
+      }
+    ],
+    "46048011873": [
+      {
+        "created_at": "2026-11-27T18:21:26Z",
+        "digest": "sha256:d14c2890070e358604b5a64613622f9706a30829c116407b50b04fb3de06c0b3",
+        "expired": false,
+        "expires_at": "2026-12-11T18:21:24Z",
+        "id": 15222963741,
+        "name": "checks-windows",
+        "size_in_bytes": 21535,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011873,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031327
+      },
+      {
+        "created_at": "2026-11-27T18:17:07Z",
+        "digest": "sha256:4133d6a90b560c00ec4a33e88bb0243d65f12ec0eae5ece0c9e20a6ce72a95c9",
+        "expired": false,
+        "expires_at": "2026-12-11T18:17:07Z",
+        "id": 15222684190,
+        "name": "checks-linux",
+        "size_in_bytes": 19637,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011873,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030700
+      }
+    ],
+    "46048011813": [
+      {
+        "created_at": "2026-11-27T18:19:04Z",
+        "digest": "sha256:b499e26e4f360e7bb9768ff2fc0b2b1b5b20a4919c353819848cb1ce84ed20e7",
+        "expired": false,
+        "expires_at": "2026-12-11T18:19:01Z",
+        "id": 15223333267,
+        "name": "app-windows",
+        "size_in_bytes": 40636556,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011813,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031006
+      },
+      {
+        "created_at": "2026-11-27T18:19:06Z",
+        "digest": "sha256:e12634587812e7da80b94001b133c05b6f3544576d344a839c4f3bbbeff09bf8",
+        "expired": false,
+        "expires_at": "2026-12-11T18:19:05Z",
+        "id": 15223328037,
+        "name": "app-windows-evidence",
+        "size_in_bytes": 13051,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011813,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031006
+      }
+    ],
+    "46048011846": [
+      {
+        "created_at": "2026-11-27T18:19:07Z",
+        "digest": "sha256:e561ed90a1c8973fbb11167180e3c1ca0d09c2c4ea6d8ba03369dabb032d004b",
+        "expired": false,
+        "expires_at": "2026-12-11T18:19:04Z",
+        "id": 15223363037,
+        "name": "app-android",
+        "size_in_bytes": 41457582,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011846,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030734
+      },
+      {
+        "created_at": "2026-11-27T18:19:09Z",
+        "digest": "sha256:53192e7c01e05e92f0ad58ccac6bd34477d9fddb28c2958035be43ac78aae66d",
+        "expired": false,
+        "expires_at": "2026-12-11T18:19:08Z",
+        "id": 15223113429,
+        "name": "app-android-evidence",
+        "size_in_bytes": 10087,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011846,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030734
+      }
+    ],
+    "46048011998": [
+      {
+        "created_at": "2026-11-27T18:21:19Z",
+        "digest": "sha256:d3864117f40370d49e68bf5bdd56861e862c892705e89a31521c53a28a70a04d",
+        "expired": false,
+        "expires_at": "2026-12-11T18:21:17Z",
+        "id": 15223940193,
+        "name": "native-ios-xcframework",
+        "size_in_bytes": 800098,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011998,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031260
+      },
+      {
+        "created_at": "2026-11-27T18:23:32Z",
+        "digest": "sha256:f99b11144c96569064963f74bd11a645046cae2cfa145029f2fa944663609b82",
+        "expired": false,
+        "expires_at": "2026-12-11T18:23:31Z",
+        "id": 15223786097,
+        "name": "native-macos-universal",
+        "size_in_bytes": 404218,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011998,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031694
+      }
+    ],
+    "46048011821": [
+      {
+        "created_at": "2026-11-27T18:24:42Z",
+        "digest": "sha256:690711c3fe948622b4d310ec17862838aae9eb46b4b7b2ea32ac21dd1fd4e042",
+        "expired": false,
+        "expires_at": "2026-12-11T18:24:41Z",
+        "id": 15224325272,
+        "name": "app-ios-evidence",
+        "size_in_bytes": 9268,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011821,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031000
+      },
+      {
+        "created_at": "2026-11-27T18:24:40Z",
+        "digest": "sha256:16a500b987c158f7ba8c45d2d86b5274f039949f71bff26da90c4d5d13a655e3",
+        "expired": false,
+        "expires_at": "2026-12-11T18:24:28Z",
+        "id": 15223950617,
+        "name": "app-ios",
+        "size_in_bytes": 14573716,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011821,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672031000
+      },
+      {
+        "created_at": "2026-11-27T18:22:39Z",
+        "digest": "sha256:9719b051d04d6f102a1deee4a55d7243b52b10893dc644b75034abd901c8a9f0",
+        "expired": false,
+        "expires_at": "2026-12-11T18:22:37Z",
+        "id": 15223358580,
+        "name": "app-macos-evidence",
+        "size_in_bytes": 17950,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011821,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030496
+      },
+      {
+        "created_at": "2026-11-27T18:22:37Z",
+        "digest": "sha256:0e0807d8aa74ef892dbd741b5e50bb7cb66a0e1eaed4a2e8cf7b391103666530",
+        "expired": false,
+        "expires_at": "2026-12-11T18:22:32Z",
+        "id": 15223258760,
+        "name": "app-macos",
+        "size_in_bytes": 31959551,
+        "workflow_run": {
+          "head_branch": "main",
+          "head_repository_id": 1393947312,
+          "head_sha": "4504f01ad5414e9108ca397b02a003b37fd3546f",
+          "id": 46048011821,
+          "repository_id": 1393947312
+        },
+        "upload_log_digest_match": true,
+        "upload_log_job": 140672030496
+      }
+    ]
+  },
+  "aggregate": {
+    "workflows": 9,
+    "workflow_success": 8,
+    "workflow_failure": 1,
+    "jobs": 16,
+    "job_success": 15,
+    "job_failure": 1,
+    "all_runs_complete": true,
+    "ci_acceptance": false,
+    "all_upload_archive_crosschecks": 23
+  },
+  "checks": {
+    "run": 46048011873,
+    "windows": {
+      "job": 140672031327,
+      "conclusion": "failure",
+      "flutter": {
+        "passed": 264,
+        "failed": 1,
+        "skip_counter_shown": false
+      },
+      "failed_test": {
+        "file": "test/python_module_audit_test.dart",
+        "line": 161,
+        "name": "real embedded module and package acceptance keeps OHOS gate separate",
+        "source": "stdlib_smoke.py:358 -> _equal:21",
+        "assertion": "statistics.singleton.geometric_mean",
+        "actual": "4.999999999999999",
+        "expected": "5",
+        "timestamp": "2026-11-27T18:20:50.7176562Z"
+      },
+      "debugger_pending_stop_case": "Explicitly logged at 18:20:39 +89 then +90 without failure",
+      "package_path_case": "No failure in final suite; exact-name line absent from bounded concurrent output, so individual execution not independently claimed",
+      "debugger_tests": 30,
+      "ffi_cases": 34,
+      "python_tests": 38,
+      "negative_tests": 35,
+      "overlay_tests": 4,
+      "analyzer": "No issues found",
+      "owned_process_controls": {
+        "synthetic": 12,
+        "real": 0
+      }
+    },
+    "linux": {
+      "job": 140672030700,
+      "conclusion": "success",
+      "flutter": {
+        "passed": 254,
+        "skipped": 11,
+        "failed": 0
+      },
+      "debugger_tests": 30,
+      "ffi_cases": 32,
+      "python_tests": 38,
+      "negative_tests": 35,
+      "overlay_tests": 4,
+      "analyzer": "No issues found"
+    },
+    "workflow_lint": {
+      "job": 140672031121,
+      "conclusion": "success",
+      "shellcheck": false,
+      "pyflakes": false
+    },
+    "summary_caution": "Python unittest reports 38/OK followed by existing planned=6,passed=3,failed=3,ok=false JSON; these are not three host failures."
+  },
+  "baseline": {
+    "sha": "a2f9e759c5cfeb431fb25649432e5a7c55235511",
+    "one_query_runs": [
+      {
+        "id": 44010791481,
+        "name": "Native Android build",
+        "conclusion": "success"
+      },
+      {
+        "id": 44010791495,
+        "name": "Native OHOS build",
+        "conclusion": "success"
+      },
+      {
+        "id": 44010791418,
+        "name": "Native Apple build",
+        "conclusion": "success"
+      }
+    ],
+    "windows_runtime_statistics_proof": "Unavailable; no Windows or app-check run in exact-SHA inventory"
+  },
+  "signing": {
+    "android": "debug key; not store key",
+    "linux": "unsigned",
+    "windows": "unsigned; SmartScreen warning",
+    "macos": "ad-hoc; not notarized",
+    "ios": "unsigned; certificate/provisioning required",
+    "ohos": "unsigned; HarmonyOS certificate/profile required"
+  },
+  "limitations": [
+    "No local product/build/test/analyzer/install/download execution.",
+    "No artifact archives downloaded or locally rehashed; archive digests differ from member digests.",
+    "No observer Git mutations, dispatches or reruns.",
+    "No device, GUI, keyring, store or distribution-signing acceptance.",
+    "Unprinted OHOS ancillary member checksums not inferred; native handoff identity and provenance recorded.",
+    "Baseline equivalence not established."
+  ],
+  "observation_status": "complete",
+  "evidence_basis": "Single coordinator-owned observer read GitHub run/job metadata and hosted logs; no artifact downloads. Archive digests are not package member hashes. Full hosted checksum/handoff observations remain in the external ci-4504f01.json ledger."
+}

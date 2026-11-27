@@ -15,12 +15,12 @@
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+  "commit": "4504f01ad5414e9108ca397b02a003b37fd3546f",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Migration handoff accepted at 7fe56e7b0574d113cc8839ec667108c70d4f3a77/tree 13ca36761b242c108646a580e161d01314e72336, 994 index entries/993 files/339 Trellis files. Eight workflows and all six packages passed; Windows checks failed asset digest and compiler path preflight. Brain 21:25 ruling classifies both as migration-caused and restores source as sole writer/gate checkout for this repair. Saved target patch is applied on source; target retains original work until gate PASS, then retained stash/ff-only pull/ACK. CI acceptance remains open. Core 476a30acee21dc486ee2849dd8064a7be665e4d5 retained; later bump separate. No local builds/tests, target commits, gate rerouting or cleanup.",
+  "notes": "Source sole writer/gate. Published4504f01/tree69264e83 completed8/9 workflows and15/16 jobs; all six packages passed, Windows checks sole failure geometric_mean singleton actual4.999999999999999 expected5. Canonical test repairs no longer fail. Assertion-preserving singleton implementation and both manifest digests statically reviewed; next exact-SHA hosted gate pending. Target completed target-clean ruling at4504f01 with clean main and sole GitHub origin, retained patch SHA e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 and new stash c74ed424491c84f9e7ed9d278f322fa322b33675 plus prior6eb824ccd666b77707445b0773c83e26158b8bc3. Three CRLF target assets remain a raw-byte caveat. Core476a30a retained. No baseline Windows exemption, local product execution or cleanup claimed.",
   "meta": {}
 }

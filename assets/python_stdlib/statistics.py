@@ -93,6 +93,8 @@ def geometric_mean(data):
     values = _data(data)
     if any(value <= 0 for value in values):
         raise StatisticsError("geometric mean requires positive data")
+    if len(values) == 1:
+        return float(values[0])
     return math.exp(sum(math.log(value) for value in values) / len(values))
 
 

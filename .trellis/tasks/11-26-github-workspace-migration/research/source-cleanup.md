@@ -135,3 +135,39 @@ raw manifest hashes do not. Keep this separate from clean Git status. No target
 refresh was performed during inspection; the source coordinator requested a
 bounded ruling before any target refresh. This caveat does not authorize
 discarding target work, changing Git history or deleting preserved files.
+
+## Partial target refresh preservation
+
+The first bounded checkout-index refresh failed raw-byte acceptance. The
+subsequent exact-blob operation stopped after seven writes, before statistics.py.
+Both failed receipts, private raw backups and repair stash remain preserved.
+No all-ten-byte parity or cleanup approval follows from those attempts.
+
+The November 28 02:45 ruling requires a binary patch named
+`target-partial-refresh-0245.patch` in the existing private backup root, then
+a retained stash named `python failed partial refresh copy`. Record its object
+ID in the external cleanup receipt once the target owner reports it. Never
+drop that stash or `6eb824ccd666b77707445b0773c83e26158b8bc3`. Target resumes
+only by ff-only pull from the gate-published source. Source, original backups,
+root build contents, Git refs and shared WSL holds remain inventory-only.
+
+## Target cleanup after partial refresh stop
+
+The target owner completed the November 28 target-clean ruling at published
+`4504f01ad5414e9108ca397b02a003b37fd3546f`, tree
+`69264e83e835429c9c245c05ea151a259fa62127`. The target remains clean on `main`
+and tracks only the GitHub origin. The owner preserved an empty binary patch at
+`D:/MyNewProjects/_migration-backup/qflistudio-python-20261127/target-partial-refresh-0245.patch`
+with SHA256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`.
+The seven partial-refresh worktree changes produced no diff output, so the patch
+is empty even though the seven files were modified by the earlier stopped write.
+
+Retained target stash `c74ed424491c84f9e7ed9d278f322fa322b33675` is named
+`python failed partial refresh copy`. Retain it permanently with the existing
+`6eb824ccd666b77707445b0773c83e26158b8bc3` stash named `python pre-ff repair copy`.
+The target performed no further byte refresh, source copy, commit or cleanup.
+Raw parity is still open for `statistics.py`, `string.py` and `textwrap.py`.
+Their normalized content matches the pinned source, but their checkout bytes
+remain CRLF and fail the committed manifest hashes. Source remains the only
+writer and gate owner. The target may only pull later gate-published source with
+`--ff-only` after gate publication and coordination.

@@ -363,3 +363,36 @@ are deterministic contract failures, not infrastructure retries. Statistics
 source triage and detailed artifact evidence remain in progress. All six
 packages and standalone native workflows succeeded; those results do not
 override failing app-check. No device, GUI or signing acceptance is implied.
+
+## Canonical test repair and measured numeric failure
+
+Gate-published `4504f01ad5414e9108ca397b02a003b37fd3546f`, tree
+`69264e83e835429c9c245c05ea151a259fa62127`, completed all nine attempt-1
+workflows: eight passed, app-check failed, and 15 of 16 jobs passed. All six
+packages passed. The observer matched all 23 upload-archive IDs/digests to
+GitHub metadata. See [the portable ledger](hosted-4504f01.json). Artifacts
+were not downloaded; device, GUI and distribution-signing gates remain open.
+
+Windows checks run `46048011873`, job `140672031327`, passed setup, strict
+asset/lock guards, fresh native compilation, 30 debugger tests, 34 FFI cases,
+analyzer, 38 Python regressions, 35 CI negatives and four overlays. Flutter
+reported 264 passes and one failure. The pending Stop/dispose case explicitly
+executed without failure. The package path assertion no longer failed, but
+the bounded concurrent log did not independently identify its execution line.
+Linux job `140672030700` passed with 254 Flutter passes and 11 skips.
+
+The sole failure was the real module audit: `statistics.singleton.geometric_mean`
+returned `4.999999999999999` instead of `5`. The diagnostic was reported before
+the 02:26 +08:00 investigation deadline on November 28. No pre-migration
+Windows runtime evidence was found, so section 3's baseline exemption is not
+claimed. The source repair returns the already validated singleton as a float,
+preserving every smoke assertion, domain check and multi-value formula. Both
+manifest digest declarations change with the authored LF asset. Independent
+static AST/hash/diff review passed; exact repaired-SHA hosted evidence is pending.
+
+Target remains independently governed by the November 28 target-clean ruling.
+The prior bounded blob refresh stopped after seven exact-byte writes and
+before statistics.py, with index/refs/config/stash unchanged. It was not
+accepted. The target owner must preserve its binary patch and named retained
+stash, then pull the gate-passed source with `--ff-only` and acknowledge SHA,
+tree and clean status. No additional target byte refresh is authorized.

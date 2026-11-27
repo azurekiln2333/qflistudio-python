@@ -179,7 +179,7 @@
       "files": [
         {
           "path": "statistics.py",
-          "sha256": "5a806524a905ab1d2e343fa454fcd3e64b1706e3e1045bb0b24cde5cf74dfc1d"
+          "sha256": "be0c01fa0df9af307d7722b93cee4a45650b4c5e85aba1f295f91f9d9708ee81"
         }
       ],
       "license": "MIT",
@@ -263,7 +263,7 @@
     },
     {
       "path": "statistics.py",
-      "sha256": "5a806524a905ab1d2e343fa454fcd3e64b1706e3e1045bb0b24cde5cf74dfc1d"
+      "sha256": "be0c01fa0df9af307d7722b93cee4a45650b4c5e85aba1f295f91f9d9708ee81"
     },
     {
       "path": "string.py",

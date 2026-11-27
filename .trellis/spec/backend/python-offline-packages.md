@@ -124,3 +124,14 @@ exceed the declared/per-file bound, before adding files to the transaction.
 Wrong: `return result.error.isEmpty ? null : result.error` in a syntax callback.
 Correct: return null only when `result.success`; otherwise supply its diagnostic
 or a nonempty compile-failure message.
+
+## Numeric singleton contract
+
+`statistics.geometric_mean(data)` consumes and validates the iterable before
+special-casing a singleton. Preserve the empty, unsupported-type, nonfinite
+and nonpositive rejections. A valid singleton returns `float(values[0])`;
+multi-value inputs retain the existing logarithmic calculation. A needless
+`exp(log(x))` round trip produced `4.999999999999999` for `[5]` on hosted
+Windows. Preserve the exact singleton smoke assertion rather than widening
+its tolerance. Every authored asset edit must update both module and global
+manifest digests from the exact LF bytes and pass hosted byte verification.
