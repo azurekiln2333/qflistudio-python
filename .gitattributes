@@ -13,3 +13,6 @@
 tool/ci/** text eol=lf
 .github/actions/** text eol=lf
 .github/workflows/** text eol=lf
+
+# Hash-verified bundled Python sources must keep their published LF bytes.
+assets/python_stdlib/**/*.py text eol=lf

@@ -1,5 +1,29 @@
 # Execution plan
 
+## Target continuation, 2026-11-27
+
+The accepted handoff is `7fe56e7b0574d113cc8839ec667108c70d4f3a77`, tree
+`13ca36761b242c108646a580e161d01314e72336`. Migration parity and handoff are
+complete for that snapshot. The 21:25 brain ruling unfreezes source only for
+this repair and restores it as the sole writer and gate checkout. Target keeps
+its original patch and waits for gate PASS before a retained stash and ff-only
+pull. Target commits and gate routing to the target are forbidden.
+The final result is eight of nine workflows and fifteen of sixteen jobs passing.
+Windows checks fail. All six package inspections passed; CI acceptance is open.
+
+- [x] Read the final receipts and bounded source/history triage.
+- [x] Define the repair in [target-windows-repair.md](research/target-windows-repair.md).
+- [x] Repair stdlib checkout bytes and hosted diagnostics; runtime proof pending.
+- [x] Repair canonical compiler-path comparison with unsaved-source regressions.
+- [x] Complete bounded static review and update portable evidence/contracts.
+- [ ] Commit reviewed source paths on main and request exact-SHA gate publication.
+- [ ] After gate PASS, target stashes with `python pre-ff repair copy`, retains
+  the stash, pulls ff-only, compares HEAD/tree and acknowledges the new snapshot.
+- [ ] Record hosted validation at the repaired revision and any remaining limits.
+- [ ] Complete portable closure and done evidence when acceptance permits it.
+
+Keep core at the published pin. No local dynamic validation or cleanup deletion.
+
 ## Current execution authority, 2026-11-27
 
 The brain corrected the earlier pause report: only the low-memory scheduler

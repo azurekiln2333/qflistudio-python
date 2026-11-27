@@ -6,6 +6,29 @@ Preserve authored source and portable Trellis progress in GitHub `main`.
 Migrate the Python product to its verified E-drive clone.
 Run all future builds and tests on GitHub-hosted runners.
 
+## Current authority after accepted handoff
+
+The target accepted commit `7fe56e7b0574d113cc8839ec667108c70d4f3a77`, tree
+`13ca36761b242c108646a580e161d01314e72336`, after the fast-forward-only pull
+and clean two-copy comparison. The target prepared the two Windows repairs.
+The 21:25 brain ruling classifies them as migration-caused and unfreezes source
+for this repair only. Source is the sole writer and gate checkout: apply the
+saved target patch, complete review, commit main and submit the exact SHA.
+Target keeps its dirty repair copy until gate PASS, then retains a named stash,
+pulls ff-only and acknowledges the new SHA/tree. Earlier ownership and freeze
+notices below describe historical stages. Python still counts as migrated for
+the core-release decision; repaired hosted acceptance remains open.
+
+All nine workflows concluded, with eight successes and one failed checks
+workflow. Fifteen of sixteen jobs succeeded. All six package inspections passed.
+Windows checks failed asset-digest and compiler-path preflight cases after the
+long-path restore repair. CI acceptance and final task closure remain open.
+See [the exact-SHA ledger](research/hosted-7fe56e7.json) and
+[the target repair plan](research/target-windows-repair.md).
+
+Retain core `476a30acee21dc486ee2849dd8064a7be665e4d5`; a future core bump is
+a separate task. All validation stays cloud-only. Cleanup remains inventory-only.
+
 ## Confirmed Background
 
 - The user approved task creation and planning on 2026-11-26.
@@ -56,17 +79,22 @@ Run all future builds and tests on GitHub-hosted runners.
 
 ## Acceptance Criteria
 
-- [ ] R1: A remote/branch inventory records live heads, reachability, and unique work.
-- [ ] R1/R2: Reviewed source and portable progress are reachable from GitHub main.
-- [ ] R2: Staged and committed files contain no build outputs or secrets.
-- [ ] R3: Source main, GitHub main, and destination main agree with clean status.
-- [ ] R3/R6: File, progress, and submodule checks are recorded for both clones.
+Completed migration criteria below refer to the accepted `7fe56e7` snapshot,
+not later target work. R2 records the bounded candidate and publication-gate
+review; it does not claim an exhaustive secret audit of all Git history.
+The unfinished packaging task keeps its independent acceptance requirements.
+
+- [x] R1: A remote/branch inventory records live heads, reachability, and unique work.
+- [x] R1/R2: Reviewed source and portable progress are reachable from GitHub main.
+- [x] R2: Staged and committed files contain no build outputs or secrets.
+- [x] R3: Source main, GitHub main, and destination main agreed with clean status at the accepted handoff.
+- [x] R3/R6: File, progress, and submodule checks are recorded for both clones.
 - [ ] R4: Every claimed deliverable has successful cloud-run and artifact evidence.
-- [ ] R4: Signing, device, remote, and failed-CI limits remain explicit.
-- [ ] R5: Agent rules forbid local builds/tests; no such commands ran in this task.
-- [ ] R6: Destination fetch/push URLs point only to GitHub.
-- [ ] R7/R8: Herdr worker findings and destination acknowledgement are recorded.
-- [ ] R9: Cleanup identifies exact paths, prerequisites, ownership, and exclusions.
+- [x] R4: Signing, device, remote, and failed-CI limits remain explicit.
+- [x] R5: Agent rules forbid local builds/tests; no such commands ran in this task.
+- [x] R6: Destination fetch/push URLs point only to GitHub.
+- [x] R7/R8: Herdr worker findings and destination acknowledgement are recorded.
+- [x] R9: Cleanup identifies exact paths, prerequisites, ownership, and exclusions.
 
 ## Out of Scope
 

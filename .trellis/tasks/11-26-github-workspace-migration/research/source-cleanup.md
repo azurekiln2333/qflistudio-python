@@ -83,3 +83,40 @@ The original remains ignored in the source workspace. The hosted consumer
 requires the exact native artifact, verifies provenance, copies it, compares
 the copy, and checks its loadable segments in the HAP. There is no fallback
 to the inherited file. See [first hosted evidence](hosted-0bf2f38.md).
+
+## Post-untracking hosted evidence and final inventory hold
+
+At accepted commit `7fe56e7b0574d113cc8839ec667108c70d4f3a77`, tree
+`13ca36761b242c108646a580e161d01314e72336`, app-OHOS run `45990059939`,
+attempt 1, passed native production and HAP packaging. HAP inspection job
+`140476769083` passed exact-source handoff, package entries, bundle name, ABI
+set and AArch64 library checks. This supplies the post-untracking hosted
+regeneration evidence required above. Its native producer archives are
+`15193597000` and `15192873365`; the separate standalone OHOS archives are
+different outputs. See [the exact-SHA ledger](hosted-7fe56e7.json).
+
+This result does not release the original library or backup. The accepted
+handoff records 53 verified opaque preservation files and 214 historical
+candidate files with backups. Originals, source `.git`, the retained candidate
+branch and repair stash, root `build/`, recovery archives, private backups and
+shared caches remain preserved. This update relies on the completed inventory
+and preservation audit; it does not rescan private content or backups.
+
+Source/target migration parity and ownership transfer are complete for the
+accepted snapshot. Windows checks still fail, and GUI/device/signing acceptance
+is not established. Cleanup remains inventory-only even after any later CI
+repair. Python owns none of the five listed WSL distributions. No deletion,
+movement, WSL startup or unregister is authorized by this evidence update.
+
+## Saved target repair and post-publication stash
+
+The 21:25 ruling requires retaining the target binary patch and its three
+untracked-file copies. Patch SHA256 is
+`fe4276d74490a7ddfc185f6ad70b027d272af463b0634f6a4866f197ff36fa09`.
+The external backup manifest binds all paths and hashes to base `7fe56e7`.
+Source applies and reviews this copy; target does not commit or discard it.
+After source gate PASS, target creates `python pre-ff repair copy` with
+`git stash push -u`, retains that stash permanently for this migration, then
+pulls ff-only and compares HEAD/tree. Record the resulting stash object ID
+in the external progress receipt; it does not exist yet at this source review.
+The existing source stash and every earlier preservation hold remain intact.

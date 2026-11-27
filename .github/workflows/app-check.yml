@@ -15,6 +15,7 @@ on:
       - "ios/**"
       - "macos/**"
       - ".gitmodules"
+      - ".gitattributes"
       - "pubspec.*"
       - "analysis_options.yaml"
       - ".github/**"
@@ -32,6 +33,7 @@ on:
       - "ios/**"
       - "macos/**"
       - ".gitmodules"
+      - ".gitattributes"
       - "pubspec.*"
       - "analysis_options.yaml"
       - ".github/**"
@@ -109,6 +111,18 @@ jobs:
           submodules: true
           persist-credentials: false
 
+      - name: Set up Python for CI negative tests
+        id: ci_python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+
+      - name: CI handoff and packaging negative tests
+        if: ${{ !cancelled() && steps.ci_python.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "CI negative tests" \
+            python3 -B -m unittest discover -s tool/ci -p '*_test.py' -v
+
       - name: Set up pinned Flutter and shared core
         id: setup
         uses: ./qfli_python/.github/actions/app-setup
@@ -172,12 +186,6 @@ jobs:
         run: |
           bash tool/ci/run_logged.sh "Python regressions" \
             python3 -B -m unittest discover -s test -p '*_test.py' -v
-
-      - name: CI handoff and packaging negative tests
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: |
-          bash tool/ci/run_logged.sh "CI negative tests" \
-            python3 -B -m unittest discover -s tool/ci -p '*_test.py' -v
 
       - name: Pinned vendor source-overlay checks
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

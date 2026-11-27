@@ -61,6 +61,12 @@ return a package and preservedFiles; preparation returns directory and modules.
 - Runner prepares verified bundles after the native capability probe and before
   execution. Bundle conflicts return not-run status and do not execute source.
   `checkSource` compiles exact unsaved text without saving/preparing/importing.
+- `checkSource` compares the existing project root and entry in the canonical
+  filesystem namespace. For unsaved entries, resolve the nearest existing
+  ancestor and append missing components. Reject outside-project locations,
+  dangling links, non-directory parents and resolution failures before VM work.
+  Preserve caller path spellings and exact source text in native arguments so
+  diagnostic filenames still match the editor. Never create an unsaved file.
 
 ## 4. Validation & Error Matrix
 
@@ -70,6 +76,8 @@ return a package and preservedFiles; preparation returns directory and modules.
 | Native syntax error | Reject; previous package remains usable |
 | Missing dependency/known unsupported bundle API | Visible issue; no resolver |
 | Invalid bundle digest or edited destination | Preparation failure; no execution |
+| Aliased root/entry resolving inside the project | Compile exact supplied source without saving |
+| Unresolvable or canonically outside entry | Unavailable syntax result before native invocation |
 | Cancellation during publish/remove | Previous bytes and manifest restored |
 | Malformed ownership manifest | Failure; do not discard ownership |
 | Repeated unchanged prepare | Success without touching file/manifest mtime |
@@ -94,6 +102,12 @@ compile-only and cancellation recovery. `python_source_check_test.dart` checks
 exact unsaved CRLF/Unicode text without side effects. In widget tests clear
 rootBundle between fake async zones and use bounded runAsync pumping for asset
 and filesystem I/O.
+
+Source-check regressions cover both root and entry aliases, missing nested
+components, sibling-prefix rejection, outward/dangling links and invalid parents.
+Hosts unable to create links must report explicit skips. These channel tests
+do not establish compiler execution; the package compiler case must use the
+fresh hosted native library on both Windows and Linux.
 
 `python tool/verify_python_modules.py` verifies manifest digests, all portable
 API behaviors and selected differential vectors in the actual VM. Keep legacy

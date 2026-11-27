@@ -35,6 +35,15 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
   failures. Setup warns on drift; app-check must fail an independent
   `git diff --exit-code -- pubspec.lock` gate after successful restore. Resolve
   and review lock changes on hosted runners, then validate the committed graph.
+- Hash-verified `assets/python_stdlib/**/*.py` files require `text eol=lf` in
+  `.gitattributes`. Preserve their published bytes and manifest hashes; do not
+  normalize bytes in verification or change hashes to conceal checkout drift.
+  All app workflow push and pull_request filters must include `.gitattributes`.
+- Shared app setup verifies bundled Python asset bytes on the hosted runner
+  before Flutter SDK setup and package restore. Missing, modified, linked or
+  unlisted Python assets fail setup. Retain bounded diagnostics with each
+  declared path, expected/actual SHA256, byte count and line-ending counts;
+  unavailable file data stays explicit rather than implying verification.
 - Every native real-VM consumer receives the newly compiled job-local library
   through QFLI_PY_CONTENT_TEST_LIBRARY, QFLI_PYTHON_TEST_LIBRARY and
   QFLI_PY_DEBUG_TEST_LIBRARY. Initialize the pinned MicroPython submodule for
@@ -66,6 +75,7 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
 | Branch, tag, short or uppercase core ref | Reject before restore |
 | Checked-out core differs from requested SHA | Fail setup |
 | Lock drift | Retain resolved lock/diff; independent app-check gate fails |
+| Bundled Python asset identity fails | Fail before Flutter setup/restore; retain raw-byte diagnostics |
 | Native handoff from another run/attempt/commit | Fail before copy |
 | Missing/unlisted artifact member or digest mismatch | Fail staging/verification |
 | Build/test/inspection failure | Preserve failed result and bounded diagnostics |
@@ -81,6 +91,13 @@ Bad: mark a platform complete from a workflow definition, old run, or a
 pre-upload status file while its final job failed.
 
 ## 6. Tests Required
+
+On both app-check hosts, set up pinned Python and run the CI negative-test
+discovery once before shared app setup. Include the asset verifier regressions
+so a failing asset preflight cannot suppress their execution. Cover valid LF,
+CRLF conversion, modified/missing/unlisted assets, unsafe or linked paths,
+continued diagnostics and CLI failure status. Keep shared setup's Python step
+for package callers. Static review is not hosted regression acceptance.
 
 On Windows hosted runners, enable `git config --global core.longpaths true`
 before shared checkout and package restoration. Pinned Git dependencies may

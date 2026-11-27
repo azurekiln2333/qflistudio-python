@@ -1,0 +1,502 @@
+{
+  "repo": "qflistudio-python",
+  "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+  "tree": "13ca36761b242c108646a580e161d01314e72336",
+  "record_kind": "final_workflow_conclusions_with_reported_artifact_metadata",
+  "evidence_source": "Delivered exact-SHA observer reports, transcribed by the migration coordinator. No artifact downloads or independent archive rehashing.",
+  "observer": "w50:p2",
+  "runs": [
+    {
+      "workflow": "app-check.yml",
+      "run_id": 45990059935,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "failure",
+      "platforms": [
+        "Linux checks",
+        "Windows checks",
+        "workflow syntax"
+      ]
+    },
+    {
+      "workflow": "app-windows.yml",
+      "run_id": 45990059814,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "Windows"
+      ]
+    },
+    {
+      "workflow": "app-linux.yml",
+      "run_id": 45990059880,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "Linux"
+      ]
+    },
+    {
+      "workflow": "app-android.yml",
+      "run_id": 45990059788,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "Android"
+      ]
+    },
+    {
+      "workflow": "app-apple.yml",
+      "run_id": 45990059860,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "macOS",
+        "iOS"
+      ]
+    },
+    {
+      "workflow": "app-ohos.yml",
+      "run_id": 45990059939,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "OHOS native producer",
+        "OHOS HAP"
+      ]
+    },
+    {
+      "workflow": "native-build.yml",
+      "run_id": 45990560655,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "Android arm64-v8a",
+        "Android armeabi-v7a",
+        "Android x86_64"
+      ]
+    },
+    {
+      "workflow": "native-apple.yml",
+      "run_id": 45990566539,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "macOS",
+        "iOS"
+      ]
+    },
+    {
+      "workflow": "native-ohos.yml",
+      "run_id": 45990576320,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "status": "completed",
+      "conclusion": "success",
+      "platforms": [
+        "OHOS arm64-v8a",
+        "OHOS x86_64"
+      ]
+    }
+  ],
+  "totals": {
+    "workflows": 9,
+    "success": 8,
+    "failure": 1,
+    "all_six_app_package_platforms_success": true,
+    "ci_acceptance": false,
+    "jobs": 16,
+    "jobs_success": 15,
+    "jobs_failure": 1
+  },
+  "checks": {
+    "run_id": 45990059935,
+    "attempt": 1,
+    "jobs": [
+      {
+        "job_id": 140475310725,
+        "name": "workflow syntax",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 140475310276,
+        "name": "Linux checks",
+        "conclusion": "success"
+      },
+      {
+        "job_id": 140475310700,
+        "name": "Windows checks",
+        "conclusion": "failure"
+      }
+    ],
+    "windows": {
+      "restored_long_path_dependency": true,
+      "passed": [
+        "shared setup and flutter pub get",
+        "unchanged committed lockfile guard",
+        "fresh native build",
+        "30 native debugger tests",
+        "Dart FFI smoke",
+        "analyzer: No issues found"
+      ],
+      "flutter_result": {
+        "passed": 208,
+        "failed": 50
+      },
+      "python_regressions": {
+        "tests": 38,
+        "errors": 1
+      },
+      "failures": [
+        {
+          "symptom": "Bundled assets/python_stdlib/base64.py asset digest verification fails",
+          "reported_errors": [
+            "Dart FormatException",
+            "Python ValueError: missing or modified asset"
+          ],
+          "cause_classification": "migration-caused per brain ruling; failed runner byte/alias details remain unproven",
+          "source_evidence": {
+            "published_blob_bytes": 3440,
+            "line_endings": "LF",
+            "blob_sha256": "f55699fa8b79318c74910747a7d13b88a269bef77910d6637905f4feae289e16",
+            "matches_manifest": true,
+            "crlf_transformation": {
+              "bytes": 3558,
+              "sha256": "cd83f5d491557369e02dbbda5eeec7cf5bb3c2145b46ede6f9957fe4c36408b1"
+            },
+            "leading_explanation": "Windows checkout EOL conversion; .gitattributes does not force LF for hash-verified stdlib assets.",
+            "actual_hosted_asset_digest_printed": false,
+            "root_cause_proven": false
+          }
+        },
+        {
+          "symptom": "Real embedded compiler case executed and failed; expected true, got false",
+          "path": "lib/native_demo.py",
+          "reported_error": "syntax-check file must be inside current project",
+          "skipped": false,
+          "cause_classification": "migration-caused per brain ruling; failed runner byte/alias details remain unproven",
+          "source_evidence": {
+            "leading_explanation": "PythonPackageService._locked resolves the project symlink/canonical root; the test passes original project.path to runner.checkSource. Runner lexical normalization can reject the canonical entry as outside the original root.",
+            "failed_before_native_syntax_compilation": true,
+            "root_cause_proven": false
+          }
+        }
+      ],
+      "note": "These are current Windows test failures. They are not the repaired Windows long-path restore failure; do not claim the real compiler case passed or substitute package success for test acceptance."
+    },
+    "linux": {
+      "job_id": 140475310276,
+      "conclusion": "success",
+      "flutter_result": {
+        "passed": 247,
+        "skipped": 11
+      },
+      "real_compiler_case": {
+        "executed": true,
+        "passed": true
+      }
+    }
+  },
+  "windows_package": {
+    "run_id": 45990059814,
+    "attempt": 1,
+    "job_id": 140475310031,
+    "conclusion": "success",
+    "passed": [
+      "MSVC release build",
+      "PE/FFI/runtime inspection",
+      "zip and installer inspection",
+      "silent per-user installation on hosted runner"
+    ],
+    "app_launched": false
+  },
+  "artifacts": {
+    "digest_kind": "GitHub upload archive SHA256, not individual package or member hashes",
+    "downloaded_locally": false,
+    "old_sha_artifacts_substituted": false,
+    "evidence_source": "Final exact-SHA observer metadata reports; receipt writer did not independently download or rehash archives.",
+    "detailed_ledger_status": "Primary package archives, checks reports and standalone native archives recorded. Five package evidence digests and app-OHOS producer archive digests were not supplied in this handoff; remaining details were not supplied and are not inferred.",
+    "items": [
+      {
+        "run_id": 45990059814,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-windows",
+        "id": 15193831049,
+        "size_bytes": 40641973,
+        "archive_sha256": "9f87179bb8181866dea3eefb9858437e1b36d96ae20392f656350a2fee935a9a"
+      },
+      {
+        "run_id": 45990059880,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-linux",
+        "id": 15192718357,
+        "size_bytes": 53678821,
+        "archive_sha256": "51d8ca66541174b0fb00a61464cc0fd2b261ff1daa3d393fe12aadd52a754206"
+      },
+      {
+        "run_id": 45990059788,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-android",
+        "id": 15193752021,
+        "size_bytes": 41454525,
+        "archive_sha256": "f17aaf57627d55c67b11f51451ab68650c2fa8030552e7b80e9f3d79a763e2ab"
+      },
+      {
+        "run_id": 45990059860,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-macos",
+        "id": 15193278615,
+        "size_bytes": 32250880,
+        "archive_sha256": "9026ff8c91fbdaec2dc2101caf17b940b60af6b39aeffefca961bcbeec10a939"
+      },
+      {
+        "run_id": 45990059860,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-ios",
+        "id": 15193244201,
+        "size_bytes": 14573216,
+        "archive_sha256": "1cb40dda7fdce0daa966f374c8d48910107ae3288aac68789babbeaf9ffd4749"
+      },
+      {
+        "run_id": 45990059939,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-ohos",
+        "id": 15193153670,
+        "size_bytes": 18416909,
+        "archive_sha256": "ad9320dc76816d8f6bc3da2f4a036100843559fb92938e656200c11b8b1005e9"
+      },
+      {
+        "run_id": 45990059935,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "checks-linux",
+        "id": 15192758977,
+        "archive_sha256": "5b2d28512302eec405005a6f2d3b9f11ef547be6353f868a4e4d3cf0bd66f813"
+      },
+      {
+        "run_id": 45990059935,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "checks-windows",
+        "id": 15192264409,
+        "archive_sha256": "c61dcb26557f7bfd2113343313a7d83f33dc5cdd139d615bfce85873994d080f"
+      },
+      {
+        "run_id": 45990059814,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "app-windows-evidence",
+        "id": 15193298375,
+        "archive_sha256": "6df4ec210330a1bcd92d792fddce095f5fbd9c3cdd02cbcc9c754679145f34f0"
+      },
+      {
+        "run_id": 45990560655,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-android-armeabi-v7a",
+        "id": 15193920498,
+        "archive_sha256": "9c58e6875757cecd685e7639944fe6f1f15fe6a697f0754558c88d2934216301"
+      },
+      {
+        "run_id": 45990560655,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-android-arm64-v8a",
+        "id": 15192259593,
+        "archive_sha256": "610ef43e9af76d86c0e60dc45c422a12a1267893dc8f15438a62238dc74bd7a7"
+      },
+      {
+        "run_id": 45990560655,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-android-x86_64",
+        "id": 15192399945,
+        "archive_sha256": "e3cae97aaea581f816f88d8d9127344ddf93769e862cf8e6f3009689eb29be53"
+      },
+      {
+        "run_id": 45990566539,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-macos-universal",
+        "id": 15193683193,
+        "archive_sha256": "d35e376146889a529e07ecdf3ea46e94921ddba026948ca49a17ed3974581361"
+      },
+      {
+        "run_id": 45990566539,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-ios-xcframework",
+        "id": 15194105675,
+        "archive_sha256": "a4a1bedd23078fdd211c0057de51a2a365fb162159cf65aecc592fba2dd50f7d"
+      },
+      {
+        "run_id": 45990576320,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-ohos-arm64-v8a",
+        "id": 15194075339,
+        "archive_sha256": "da35bdd27cfe8337ad3ffa8139b06dbc03e01f9e2ed9414727e05456ce70167c"
+      },
+      {
+        "run_id": 45990576320,
+        "attempt": 1,
+        "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+        "name": "native-ohos-x86_64",
+        "id": 15193702777,
+        "archive_sha256": "9f8e140cd8b86933b8a8f0d0fa9474baead9202a3fc0be15d738439d05da4d5e"
+      }
+    ],
+    "app_ohos_producer": {
+      "run_id": 45990059939,
+      "attempt": 1,
+      "head_sha": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
+      "artifact_ids": [
+        15193597000,
+        15192873365
+      ],
+      "archive_digests": "not supplied in observer handoff",
+      "standalone_artifacts_substituted": false
+    },
+    "package_evidence_pairs": {
+      "all_six_reported_present": true,
+      "all_six_metadata_complete_in_this_record": false
+    }
+  },
+  "pinned_core": "476a30acee21dc486ee2849dd8064a7be665e4d5",
+  "final_core_bump": "CORE_REF bump after the final core push",
+  "triage": {
+    "authority": "2026-11-27 21:25 repository brain ruling and ci-decoupled section 3",
+    "owner": "source coordinator",
+    "action": "Repair stdlib checkout byte identity and canonical compiler-path containment on source, validate through hosted workflows and retain truthful runtime/signing limits.",
+    "no_additional_retry_or_dispatch_by_receipt_writer": true,
+    "observer_classification": "Deterministic Windows source/checkout/path failures; not another transient or Filename-too-long infrastructure failure. No rerun recommended.",
+    "pre_migration_hosted_baseline_equivalence": "not established",
+    "source_history_limit": "Assets, runner and package logic did not change between 57c50fa and 7fe56e7; this exposes previously blocked Windows coverage but does not prove pre-migration equivalence.",
+    "ruling": "Both Windows failures are migration-caused; complete repair and publish a new exact SHA through the source gate."
+  },
+  "signing_and_runtime_limits": {
+    "android": "debug signing key; not store release signing",
+    "ios": "unsigned; certificate and provisioning profile required",
+    "ohos": "unsigned; HarmonyOS signing required before installation",
+    "macos": "ad-hoc signed; not notarized",
+    "windows": "unsigned; SmartScreen warning",
+    "linux": "unsigned",
+    "device_gui_keyring_store_acceptance": false
+  },
+  "historical_failure_evidence": {
+    "sha": "57c50fab2a2193cb35ed601be7d11b73f5b4d1f9",
+    "portable_path": ".trellis/tasks/11-26-github-workspace-migration/research/hosted-57c50fa.json",
+    "note": "Windows dependency path failure repeated on attempt 2; both repairs were published in the current SHA. Historical runs do not certify this SHA."
+  },
+  "observed_inputs": {
+    "app_tree": "13ca36761b242c108646a580e161d01314e72336",
+    "core_commit": "476a30acee21dc486ee2849dd8064a7be665e4d5",
+    "core_tree": "356cc7e32077f58f7a8a0448910f0de988ba90e5",
+    "basis": "Both app-check logs reported by observer"
+  },
+  "package_inspections": [
+    {
+      "platform": "Windows",
+      "run_id": 45990059814,
+      "job_id": 140475310031,
+      "passed": [
+        "x64 PE/FFI exports",
+        "bundled MSVC runtime imports",
+        "zip contents",
+        "installer size 18693996 bytes",
+        "silent per-user install including uninstaller"
+      ],
+      "msvc": "19.44.35230.0",
+      "app_started": false
+    },
+    {
+      "platform": "Linux",
+      "run_id": 45990059880,
+      "job_id": 140475309958,
+      "passed": [
+        "bundle and FFI inspection",
+        "shared-library resolution",
+        "deb and tar contents",
+        "deb installation on Ubuntu 22.04"
+      ]
+    },
+    {
+      "platform": "Android",
+      "run_id": 45990059788,
+      "job_id": 140475310686,
+      "passed": [
+        "v2 APK signature",
+        "com.azurekiln.qfli.pyflow package ID",
+        "three ABI packaged libraries",
+        "16 KiB ELF alignment"
+      ]
+    },
+    {
+      "platform": "macOS",
+      "run_id": 45990059860,
+      "job_id": 140475310040,
+      "passed": [
+        "universal slices",
+        "bundle ID",
+        "frameworks",
+        "native symbols",
+        "ad-hoc signature"
+      ]
+    },
+    {
+      "platform": "iOS",
+      "run_id": 45990059860,
+      "job_id": 140475310225,
+      "passed": [
+        "arm64 slice",
+        "bundle ID",
+        "frameworks",
+        "native symbols"
+      ]
+    },
+    {
+      "platform": "OHOS",
+      "run_id": 45990059939,
+      "job_id": 140476769083,
+      "passed": [
+        "exact-source native handoff",
+        "HAP entries",
+        "bundle name",
+        "ABI set",
+        "AArch64 libraries"
+      ]
+    }
+  ],
+  "observer_status": "Final reports delivered; no remaining runs to watch.",
+  "recorded_at": "2026-11-27T19:48:32.8343497+08:00"
+}

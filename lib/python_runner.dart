@@ -153,12 +153,16 @@ class PythonProgramRunner implements ProgramRunner {
     required String entryFile,
     required String source,
   }) async {
-    final root = p.normalize(p.absolute(projectPath));
-    final entry = p.normalize(p.absolute(entryFile));
+    final root = Directory(projectPath).absolute.path;
+    final entry = File(entryFile).absolute.path;
     if (p.extension(entry).toLowerCase() != '.py') {
       return const PythonSyntaxResult.unavailable('请选择 Python 源码文件。');
     }
-    if (!p.isWithin(root, entry)) {
+    final containment = _resolveContainment(root, entry);
+    if (containment == null) {
+      return const PythonSyntaxResult.unavailable('语法检查文件路径无法解析。');
+    }
+    if (!p.isWithin(containment.root, containment.entry)) {
       return const PythonSyntaxResult.unavailable('语法检查文件必须位于当前项目中。');
     }
     final lease = _activity.tryAcquire(PythonRuntimeOperation.analysis);
@@ -209,6 +213,59 @@ class PythonProgramRunner implements ProgramRunner {
       return PythonSyntaxResult.unavailable(error.message ?? error.code);
     } finally {
       lease.release();
+    }
+  }
+
+  /// Resolve the project root and entry in one filesystem namespace.
+  ///
+  /// Package inspection canonicalizes an existing project before it invokes
+  /// this callback. The editor may still pass the original spelling, and an
+  /// unsaved entry may not exist yet. Resolve the nearest existing ancestor so
+  /// aliases compare safely without writing or reading the supplied source.
+  static ({String root, String entry})? _resolveContainment(
+    String root,
+    String entry,
+  ) {
+    try {
+      final directory = Directory(root);
+      if (!directory.existsSync()) return null;
+      return (
+        root: p.normalize(directory.resolveSymbolicLinksSync()),
+        entry: _resolveUnsavedEntry(entry),
+      );
+    } on FileSystemException {
+      return null;
+    } on UnsupportedError {
+      return null;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  static String _resolveUnsavedEntry(String entry) {
+    var cursor = entry;
+    final missing = <String>[];
+    while (true) {
+      try {
+        final resolved = File(cursor).resolveSymbolicLinksSync();
+        if (missing.isNotEmpty && !Directory(resolved).existsSync()) {
+          throw FileSystemException('Source parent is not a directory.', cursor);
+        }
+        return p.normalize(p.joinAll([resolved, ...missing.reversed]));
+      } on FileSystemException catch (error) {
+        // Only absent components are an unsaved path. Permission errors,
+        // non-directory parents and dangling links must not become valid paths.
+        final code = error.osError?.errorCode;
+        if (code != 2 && !(Platform.isWindows && code == 3)) rethrow;
+        if (FileSystemEntity.typeSync(cursor, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          rethrow;
+        }
+        final parent = p.dirname(cursor);
+        if (parent == cursor) rethrow;
+        missing.add(p.basename(cursor));
+        cursor = parent;
+      }
     }
   }
 

@@ -1,5 +1,18 @@
 # Migration design
 
+## Target continuation after accepted handoff
+
+The target accepted the `7fe56e7` snapshot and prepared an interrupted repair.
+The 2026-11-27 21:25 brain ruling makes the source the only writer and gate
+checkout. The target saved a binary patch and untracked copies without changing
+its worktree. Source applies and completes that bounded repair, reviews and
+commits it on main, then submits the normal exact-SHA request. No target gate
+route or target commit is permitted. See
+[Windows repair](research/target-windows-repair.md) for byte identity, canonical
+containment and hosted acceptance. After gate PASS, target preserves its repair
+in a retained stash, pulls fast-forward-only and acknowledges the new SHA/tree.
+Cleanup remains inventory-only.
+
 ## Scope and coordination
 
 This task owns the Python repository and its two verified copies. It coordinates
@@ -49,7 +62,8 @@ dirty work must be reviewed and preserved before any branch operation.
 6. The gate publishes `main` before hosted validation, as required by the newer
    unified directive. Validate that exact SHA using GitHub-hosted workflows.
    Repair failures with new commits through the same gate. Publication alone
-   does not establish migration acceptance or authorize destination handoff.
+   does not establish CI acceptance. Under the ci-decoupled ruling, synchronize
+   and acknowledge the published target snapshot without waiting for CI.
 
 Unreachable remote heads remain an explicit incomplete audit. No remote branch
 deletion or force push is permitted. Preserve refs while integrating reviewed work.

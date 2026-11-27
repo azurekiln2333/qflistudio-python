@@ -15,12 +15,12 @@
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "0bf2f3805966d2c4381612dd17250b17d7a94237",
+  "commit": "7fe56e7b0574d113cc8839ec667108c70d4f3a77",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Published reviewed source via exact-SHA gate. First hosted evidence and minimal repairs are in research/hosted-0bf2f38.md. Core-last decision retains 476a30acee21dc486ee2849dd8064a7be665e4d5; later CORE_REF bump is follow-up, not blocker. Hosted repair acceptance, clean OHOS regeneration after inherited SO untracking, source/target comparison and handoff remain open. No local builds/tests or deletion.",
+  "notes": "Migration handoff accepted at 7fe56e7b0574d113cc8839ec667108c70d4f3a77/tree 13ca36761b242c108646a580e161d01314e72336, 994 index entries/993 files/339 Trellis files. Eight workflows and all six packages passed; Windows checks failed asset digest and compiler path preflight. Brain 21:25 ruling classifies both as migration-caused and restores source as sole writer/gate checkout for this repair. Saved target patch is applied on source; target retains original work until gate PASS, then retained stash/ff-only pull/ACK. CI acceptance remains open. Core 476a30acee21dc486ee2849dd8064a7be665e4d5 retained; later bump separate. No local builds/tests, target commits, gate rerouting or cleanup.",
   "meta": {}
 }

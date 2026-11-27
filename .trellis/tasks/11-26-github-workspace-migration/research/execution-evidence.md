@@ -242,3 +242,84 @@ CI acceptance. At snapshot time two future repair files were explicitly held in
 stash `ebe6c85d16af409dc2d421c58619c0dcb95aaf06`; both were then restored for the
 next reviewed source commit. No pending source was discarded or represented as
 already published. Repeat target synchronization/ack only when the SHA changes.
+
+## Accepted target handoff and final CI conclusions, 2026-11-27
+
+The gate published `7fe56e7b0574d113cc8839ec667108c70d4f3a77`, tree
+`13ca36761b242c108646a580e161d01314e72336`. The coordinator completed a
+fast-forward-only pull from the target's sole GitHub origin. Source and target
+were clean at the exact revision. The target explicitly accepted the SHA/tree,
+cloud-only validation, inventory-only cleanup and remaining closure ownership.
+Source was frozen at that handoff. The target then saved interrupted repair
+work. The 21:25 ruling unfreezes source for these two migration-caused failures
+only; source completes and publishes the patch through the unchanged gate.
+That repair does not alter the historical clean parity record.
+
+The comparison covered 994 index entries, 993 regular files and 339 Trellis
+files. It combined the prior full comparison with complete current index
+equality and content checks of seven changed files. One changed file was raw
+identical and six differed only by EOL conversion. A current whole-tree count
+of EOL-only differences was not measured; do not reuse the earlier 899 count.
+The gitlink remains `ecfdd5d6f9be971852003c2049600dc7b3e2a838`, and the target
+submodule remains uninitialized. No local build/test output was required.
+
+The final sole-observer reports conclude all nine attempt-1 workflows: eight
+succeeded and app-check failed. Fifteen of sixteen jobs succeeded. All six
+app-package platforms passed inspection. Standalone Android, Apple and OHOS
+native workflows also passed. The reported app/core trees are respectively
+`13ca36761b242c108646a580e161d01314e72336` and
+`356cc7e32077f58f7a8a0448910f0de988ba90e5`, with core pinned to
+`476a30acee21dc486ee2849dd8064a7be665e4d5`.
+
+See [hosted-7fe56e7.json](hosted-7fe56e7.json) for exact runs, jobs, primary
+package/check/native artifact IDs and upload-archive digests. Those digests
+identify GitHub upload archives, not individual packages or archive members.
+The evidence writer used delivered metadata; no artifact was downloaded or
+independently rehashed. Five package-evidence archive digests and two app-OHOS
+producer digests were absent from the delivered ledger. Standalone OHOS
+archives cannot substitute for the same-run app-OHOS producer artifacts.
+
+Windows job `140475310700` passed setup, unchanged-lockfile, fresh native build,
+30 debugger tests, FFI and analyzer, then failed Flutter and Python regressions.
+Flutter reported 208 passes and 50 failures; Python reported 38 tests with one
+error. The bundled base64.py digest check failed. The real compiler case did
+execute, but rejected `lib/native_demo.py` before native compilation. Linux job
+`140475310276` passed, including the executed compiler case; its Flutter result
+was 247 passes and 11 skips. These are deterministic source/checkout/path
+failures, not another long-path infrastructure failure. No transient retry is
+recommended and no runs remain to watch for this revision.
+
+The published LF base64.py blob matches its manifest. LF-to-CRLF conversion
+produces a different digest. Package locking canonicalizes the project root,
+whereas the runner's preflight compares lexical spellings. These are leading
+explanations, not proof of the failed runner's exact bytes or alias spelling.
+Assets, package logic and runner logic being unchanged does not establish
+pre-migration hosted equivalence. Target repair and new exact-SHA validation
+remain required under the ci-decoupled ruling; this is not an all-green gate.
+
+Package inspection does not establish GUI/device/store readiness. Android uses
+a debug key. Windows is unsigned, with SmartScreen limits. macOS is ad-hoc
+signed without notarization. iOS and OHOS remain unsigned and need signing
+material before installation. Windows silent per-user installation and Linux
+Debian installation passed on hosted runners; app launch/device acceptance
+remain unvalidated. A future core bump is separate.
+
+The source coordinator owns this repair, portable records and gate request.
+The current migration task and independent app-packages task remain open for
+required hosted acceptance. After gate PASS, the target retains its repair
+stash, pulls ff-only, compares HEAD/tree and acknowledges the changed SHA.
+Backups, branches, root build contents and WSL holds remain preserved.
+No cleanup deletion is authorized.
+
+## Source repair resumption under the 21:25 ruling
+
+The target exported its interrupted work as a binary patch at base `7fe56e7`,
+plus three untracked-file copies. Patch SHA256
+`fe4276d74490a7ddfc185f6ad70b027d272af463b0634f6a4866f197ff36fa09`
+and the copied-file manifest were verified before source application.
+`git apply --check` and `git apply` succeeded. No target work was reset,
+cleaned, committed or deleted. The interrupted patch lacked runner regressions
+and the portable hosted ledger; source completes those and hosted verifier
+test wiring before review and explicit-path commit. The old blocked receipt
+was archived as blocked-2 per the ruling. Python still counts as migrated for
+core release. Exact repaired-SHA hosted acceptance remains open.

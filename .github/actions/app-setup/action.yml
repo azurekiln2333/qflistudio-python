@@ -58,6 +58,13 @@ runs:
       with:
         python-version: "3.13"
 
+    - name: Verify bundled Python asset bytes
+      shell: bash
+      working-directory: qfli_python
+      run: |
+        bash tool/ci/run_logged.sh "bundled Python assets" \
+          python3 -B tool/ci/verify_python_assets.py assets/python_stdlib
+
     - name: Restore pinned Flutter SDK
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:

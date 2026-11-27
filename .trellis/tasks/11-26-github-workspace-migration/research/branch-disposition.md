@@ -48,3 +48,28 @@ endpoints. GitHub advertised only main at `0bf2f38`; Gitee, GitLab, GitCode and
 CNB each advertised only main at `a2f9e75`. Local main and the retained candidate
 branch both pointed to `0bf2f38` before the repair commit. Every advertised head
 is already an ancestor of local main; there is no additional branch to merge.
+
+## Accepted handoff and retained repair stash
+
+The accepted migration snapshot is
+`7fe56e7b0574d113cc8839ec667108c70d4f3a77`, tree
+`13ca36761b242c108646a580e161d01314e72336`. The gate published the revision,
+and the target completed a fast-forward-only GitHub pull. Source and target
+were clean at handoff. The later target repair remains uncommitted and was
+saved as a binary patch with hashed untracked copies. The 21:25 ruling allows
+only source to complete and commit it. Target keeps the original work until
+gate PASS, then retains the `python pre-ff repair copy` stash before ff-only
+pull. No target commit or gate-route override is authorized.
+
+Stash `ebe6c85d16af409dc2d421c58619c0dcb95aaf06` preserved the interim repairs
+to `.github/actions/app-setup/action.yml` and `test/python_packages_test.dart`.
+Both repair paths were subsequently published in `7fe56e7`; the source
+coordinator recorded an empty difference for those paths. Retain the stash as
+preservation evidence. It is not pending unpublished repair work, and its
+redundancy does not authorize deletion. No source branch, stash, mirror branch
+or worktree is deleted by this task update.
+
+All five HTTPS repositories were reached during the documented audit. Mirror
+heads were baseline ancestors, so no unresolved unique-history gate remains
+for that snapshot. GitLab SSH authentication was not established; its HTTPS
+history was audited independently. No mirror publication is authorized.
