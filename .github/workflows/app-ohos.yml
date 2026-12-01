@@ -3,6 +3,7 @@ name: App OHOS package
 on:
   push:
     paths:
+      - ".github/release-artifacts.json"
       - ".gitmodules"
       - ".github/workflows/native-ohos.yml"
       - ".github/actions/setup-ohos/**"
@@ -19,6 +20,7 @@ on:
       - ".github/workflows/app-ohos.yml"
   pull_request:
     paths:
+      - ".github/release-artifacts.json"
       - ".gitmodules"
       - ".github/workflows/native-ohos.yml"
       - ".github/actions/setup-ohos/**"
@@ -60,7 +62,7 @@ jobs:
 
   ohos:
     needs: native
-    name: OHOS unsigned HAP
+    name: OHOS unsigned HAP and APP
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     env:
@@ -221,10 +223,21 @@ jobs:
           core-ref: ${{ inputs.core_ref }}
           cache-scope: ohos
 
-      - name: Remove local signing from the runner's build profile
+      - name: Keep the runner's build profile unsigned
         run: |
-          # Defense in depth: the tracked profile is unsigned. Never print signing material.
-          python3 tool/ci/strip_ohos_signing.py ohos/build-profile.json5
+          # Defense in depth: never print or supply signing material.
+          python3 -B tool/ci/strip_ohos_signing.py ohos/build-profile.json5
+          # The stripping helper removes this key; keep the explicit empty array
+          # for both HAP and project-mode APP assembly in this CI copy only.
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path('ohos/build-profile.json5')
+          profile = json.loads(path.read_text(encoding='utf-8-sig'))
+          profile['app']['signingConfigs'] = []
+          path.write_text(json.dumps(profile, indent=2) + '\n', encoding='utf-8')
+          PY
           git --no-pager diff --stat -- ohos/build-profile.json5
 
       - name: Build unsigned release HAP
@@ -243,6 +256,37 @@ jobs:
             echo "::error::Unexpected signed HAP on a runner without signing material: $signed"
             exit 1
           fi
+
+      - name: Assemble unsigned release APP from the OHOS project
+        run: |
+          # Official project-mode command and output directory:
+          # https://developer.huawei.com/consumer/cn/doc/HarmonyOS-Guides/ide-hmos-command-line-building-app/
+          # Keep the Flutter-generated project state from the HAP build; do not clean.
+          (
+            cd ohos
+            QFLI_CI_LOG_DIR="$GITHUB_WORKSPACE/qfli_python/build/reports/app-ohos" \
+              bash ../tool/ci/run_logged.sh "hvigor assembleApp" \
+              hvigorw assembleApp --mode project -p product=default -p buildMode=release \
+                -p TARGET_PLATFORM=ohos-arm64 -p FLUTTER_TARGET=lib/main.dart \
+                -p TREE_SHAKE_ICONS=true -p TRACK_WIDGET_CREATION=true \
+                -p DART_OBFUSCATION=false --no-daemon
+          )
+          shopt -s nullglob
+          apps=(ohos/build/outputs/default/*.app)
+          if [ "${#apps[@]}" -ne 1 ] || [ ! -s "${apps[0]}" ]; then
+            echo "::error::assembleApp must produce exactly one non-empty APP in ohos/build/outputs/default"
+            exit 1
+          fi
+          case "${apps[0]}" in
+            *-unsigned.app) ;;
+            *) echo "::error::Expected an unsigned APP, got ${apps[0]}"; exit 1 ;;
+          esac
+          signed="$(find ohos/build ohos/entry/build -name '*-signed.hap' -o -name '*-signed.app' 2> /dev/null | tr '\n' ' ' || true)"
+          if [ -n "$signed" ]; then
+            echo "::error::Unexpected signed OHOS output: $signed"
+            exit 1
+          fi
+          echo "APP_PATH=${apps[0]}" >> "$GITHUB_ENV"
 
       - name: Show hvigor logs after a failed build
         if: failure()
@@ -346,17 +390,26 @@ jobs:
           print('PASS HAP entries, bundle name, ABI set and AArch64 libraries')
           PY
 
-      - name: Stage OHOS artifact
+      - name: Inspect APP and embedded HAP payload identity
+        run: |
+          mkdir -p "$QFLI_CI_LOG_DIR"
+          python3 -B tool/ci/inspect_ohos_app.py "$APP_PATH" "$HAP_PATH" "$APP_ID" \
+            --report "$QFLI_CI_LOG_DIR/app-inspection.txt"
+
+      - name: Stage OHOS artifacts
         run: |
           version="$(bash tool/ci/app_version.sh)"
-          package_name="QFLIPyFlow-$version-ohos-arm64-unsigned.hap"
+          package_base="QFLIPyFlow-$version-ohos-arm64-unsigned"
           mkdir -p "$RUNNER_TEMP/package"
-          cp "$HAP_PATH" "$RUNNER_TEMP/package/$package_name"
+          cp "$HAP_PATH" "$RUNNER_TEMP/package/$package_base.hap"
+          cp "$APP_PATH" "$RUNNER_TEMP/package/$package_base.app"
           extra="$RUNNER_TEMP/ohos-toolchain.txt"
-          cat "$RUNNER_TEMP/ohos-build-info.txt" "$RUNNER_TEMP/hap-inspection.txt" > "$extra"
+          cat "$RUNNER_TEMP/ohos-build-info.txt" "$RUNNER_TEMP/hap-inspection.txt" \
+            "$QFLI_CI_LOG_DIR/app-inspection.txt" > "$extra"
           QFLI_SIGNING="$SIGNING_STATE" QFLI_BUILD_INFO_EXTRA="$extra" \
-            bash tool/ci/stage_artifact.sh ohos "$RUNNER_TEMP/package/$package_name"
-          echo "PACKAGE_NAME=$package_name" >> "$GITHUB_ENV"
+            bash tool/ci/stage_artifact.sh ohos \
+            "$RUNNER_TEMP/package/$package_base.hap" "$RUNNER_TEMP/package/$package_base.app"
+          echo "PACKAGE_BASE=$package_base" >> "$GITHUB_ENV"
 
       - name: Upload OHOS package
         id: artifact
@@ -388,18 +441,19 @@ jobs:
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
         run: |
           {
-            echo "### OHOS unsigned release HAP"
+            echo "### OHOS unsigned release HAP and APP"
             echo
             echo "[Download app-ohos]($ARTIFACT_URL)"
             echo
-            echo "Contents: $PACKAGE_NAME, BUILD_INFO.txt, SHA256SUMS and licenses."
+            echo "Contents: $PACKAGE_BASE.hap, $PACKAGE_BASE.app, BUILD_INFO.txt, SHA256SUMS and licenses."
             echo
             echo "ABI: $OHOS_ABI. Signing: $SIGNING_STATE."
-            echo 'A device rejects this HAP until it is signed.'
+            echo 'Signing and device installation were not performed.'
             echo
             echo "Tools: HarmonyOS command-line tools $OHOS_TOOLS_VERSION from the ErBWs/ohos-sdk release,"
             echo 'a third-party redistribution. It is not an official Huawei download channel.'
             echo
-            echo 'Retention: 14 days. This HAP is not an APP package or a store release.'
-            echo 'Validation: ZIP entries, bundle name, ABI set and AArch64 libraries. Device runtime was not tested.'
+            echo 'Retention: 14 days. The APP was assembled by Hvigor; neither package is distribution-signed.'
+            echo 'Validation: HAP ZIP entries, bundle name, ABI set, AArch64 libraries and same-run native LOAD segments;'
+            echo 'APP ZIP, bundle/version and embedded HAP payload identity. Device runtime was not tested.'
           } >> "$GITHUB_STEP_SUMMARY"
