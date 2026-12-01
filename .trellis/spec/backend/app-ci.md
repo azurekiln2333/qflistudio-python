@@ -59,6 +59,20 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
 - Each platform uploads app-<platform> and app-<platform>-evidence separately.
   Successful staging records complete-member SHA256SUMS, BUILD_INFO.txt and
   checksums.json. Failed jobs may supply partial evidence only.
+- `.github/release-artifacts.json` is the schema-1 contract for the central
+  signing repository. Its workflow basenames, artifact names, application IDs
+  and package globs must match the actual uploaded outputs. Manifest changes
+  trigger both Android and OHOS package workflows on pushes and pull requests.
+- OHOS stages one unsigned HAP and one unsigned APP in `app-ohos`. Assemble the
+  APP with project-mode Hvigor after Flutter builds the HAP, preserving the
+  generated project inputs. Keep signingConfigs empty. Inspect APP bundle and
+  version metadata and compare every embedded HAP payload member against the
+  separately inspected HAP. APP packing may replace pack.info; validate its
+  identity and equality with APP metadata instead of ignoring that file.
+- Keep default PR checkout semantics for native producers and consumers.
+  `GITHUB_SHA` and checkout HEAD identify the PR merge revision together.
+  Preserve the same-run/attempt handoff; do not substitute a PR head checkout.
+  Dispatch omitted standalone native workflows for complete candidate coverage.
 - Keep command log tails bounded to 2000 lines. job-status.txt records platform,
   run/attempt, app/core revisions and package_steps_conclusion before evidence
   upload. Final GitHub job conclusions remain authoritative.

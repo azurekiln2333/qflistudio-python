@@ -30,3 +30,11 @@ Only main exists, one primary worktree, zero open PRs.
 Existing dirty paths: .trellis/.gitignore, .trellis/.version and user-owned icon/.
 Retained stashes: c74ed424491c84f9e7ed9d278f322fa322b33675 and
 6eb824ccd666b77707445b0773c83e26158b8bc3.
+
+## README extension ownership
+
+Pi documentation owns the three user READMEs and docs/development.md in the
+approved temporary README worktree. The coordinator reviews source facts and
+relative links, commits each file separately and merges documentation after the
+delivery PR. Recycle the detached worktree after acceptance. Final main hosted
+validation follows all documentation commits.
