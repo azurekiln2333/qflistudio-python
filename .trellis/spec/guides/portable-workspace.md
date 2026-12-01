@@ -33,6 +33,7 @@ private-history access, or edits outside a worker's assigned scope.
 | Path | Portable content |
 | --- | --- |
 | `AGENTS.md`, `.gitignore`, `.trellis/.gitignore` | Shared policy and privacy exclusions |
+| `.trellis/.version` | Reviewed public Trellis version marker only; never runtime state |
 | `.trellis/workflow.md`, `config.yaml` | Reviewed workflow and project configuration |
 | `.trellis/scripts/**/*.py` | Local helper source and its local/standard-library dependencies |
 | `.trellis/spec/**/*.md` | Project conventions, contracts, and thinking guides |
@@ -53,9 +54,11 @@ publication list path by path; visibility alone is not publication approval.
 
 ## Local-only state
 
-Keep `.trellis/.developer`, `.current-task`, `.runtime/`, `.version`, template
-hashes, agent/session IDs and logs, channel stores, raw private conversations,
-credentials, SDK/package caches, bytecode, backups, and generated output ignored.
+Keep `.trellis/.template-hashes.json`, template hashes, `.trellis/.developer`, `.current-task`,
+`.runtime/`, runtime caches, agent/session IDs and logs, channel stores, raw private
+conversations, credentials, SDK/package caches, bytecode, backups, and generated output
+ignored. `.trellis/.version` is the reviewed public Trellis version marker and may be
+published. This exception does not authorize publishing runtime state or caches.
 Do not read private transcripts or credentials during a portability audit.
 Do not use `trellis mem` without explicit authorization for private-history work.
 A journal records decisions, outcomes, commits, blockers, and next actions; it

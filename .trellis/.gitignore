@@ -1,6 +1,7 @@
 # Portable top-level contract. Unknown machine/runtime files stay local.
 /*
 !/.gitignore
+!/.version
 !/workflow.md
 !/config.yaml
 !/scripts/
