@@ -14,6 +14,7 @@ bash tool/ci/run_logged.sh <label> <command> [arguments...]
 bash tool/ci/stage_artifact.sh <platform> <package> [packages...]
 bash tool/ci/package_conclusion.sh <platform> <job.status>
 native-ohos workflow_call output: arm64-artifact-id
+python3 -B tool/ci/inspect_ohos_app.py <APP> <HAP> <bundleName> --report <path>
 ```
 
 Six package targets use five workflows: android, apple (independent ios/macos
@@ -69,6 +70,10 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
   version metadata and compare every embedded HAP payload member against the
   separately inspected HAP. APP packing may replace pack.info; validate its
   identity and equality with APP metadata instead of ignoring that file.
+  Direct Hvigor calls must repeat the HAP invocation's `TARGET_PLATFORM`,
+  `FLUTTER_TARGET`, `TREE_SHAKE_ICONS`, `TRACK_WIDGET_CREATION` and obfuscation
+  settings. These are invocation parameters; keeping generated files alone
+  does not preserve them.
 - Keep default PR checkout semantics for native producers and consumers.
   `GITHUB_SHA` and checkout HEAD identify the PR merge revision together.
   Preserve the same-run/attempt handoff; do not substitute a PR head checkout.
@@ -92,6 +97,7 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
 | Bundled Python asset identity fails | Fail before Flutter setup/restore; retain raw-byte diagnostics |
 | Native handoff from another run/attempt/commit | Fail before copy |
 | Missing/unlisted artifact member or digest mismatch | Fail staging/verification |
+| APP has different HAP payload, bundle/version or replacement metadata | Fail APP inspection before staging |
 | Build/test/inspection failure | Preserve failed result and bounded diagnostics |
 | Evidence upload or later step fails | Final job fails regardless of status snapshot |
 | Cancelled job or absent evidence | Coverage remains incomplete |
@@ -105,6 +111,12 @@ Bad: mark a platform complete from a workflow definition, old run, or a
 pre-upload status file while its final job failed.
 
 ## 6. Tests Required
+
+APP inspection regressions run through the existing `tool/ci/*_test.py`
+discovery on both check hosts. Accept identical payloads with different ZIP
+encoding and validated pack.info replacement. Reject changed/missing/extra
+payloads, invalid bundle/version, mismatched embedded metadata, missing/multiple
+HAPs, HSPs, invalid ZIP/JSON, duplicate/unsafe entries and CRC corruption.
 
 On both app-check hosts, set up pinned Python and run the CI negative-test
 discovery once before shared app setup. Include the asset verifier regressions
@@ -152,6 +164,10 @@ both licenses. Require current artifact IDs and final job conclusions.
 
 Wrong: rerun only an OHOS consumer against a previous-attempt native artifact.
 Correct: rebuild producer and consumer together with matching run attempt.
+
+Wrong: let project-mode APP assembly select default ABIs or different icon
+subsetting and waive the resulting HAP mismatch.
+Correct: repeat the release HAP parameters and require full payload identity.
 
 Wrong: execute Flutter restore or native smoke tests in a migrated checkout.
 Correct: edit source locally, publish through the approved gate and validate
