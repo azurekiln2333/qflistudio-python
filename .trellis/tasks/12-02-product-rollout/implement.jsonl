@@ -1,0 +1,4 @@
+{"file":"AGENTS.md","reason":"Execution, Git ownership and portability rules"}
+{"file":".trellis/spec/guides/portable-workspace.md","reason":"Cloud-only verification and private state exclusions"}
+{"file":".trellis/spec/backend/app-ci.md","reason":"Same-run native handoff, package checks and signing boundary"}
+{"file":".trellis/spec/backend/native-ci.md","reason":"Immutable native artifact provenance"}

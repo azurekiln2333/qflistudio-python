@@ -1,0 +1,4 @@
+{"file":"AGENTS.md","reason":"Approved collaboration and PR rules"}
+{"file":".trellis/spec/guides/portable-workspace.md","reason":"Preservation and cloud-only checks"}
+{"file":".trellis/spec/backend/app-ci.md","reason":"Delivery contracts and exact-SHA acceptance"}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Regression coverage and explicit-path commits"}
