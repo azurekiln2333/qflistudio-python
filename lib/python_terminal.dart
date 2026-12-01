@@ -97,14 +97,14 @@ Future<bool> pythonTerminalDelegate(
     return _report(
       backend,
       title: tool,
-      stderr: ['python: 暂不支持 $first；本终端只执行项目内的 .py / .mpy 脚本文件。'],
+      stderr: ['python: 不支持 $first。本终端只执行项目内的 .py / .mpy 脚本文件。'],
     );
   }
   if (first.startsWith('-')) {
     return _report(
       backend,
       title: tool,
-      stderr: ['python: 暂不支持解释器选项 $first；请直接给出脚本路径。'],
+      stderr: ['python: 不支持解释器选项 $first。请直接给出脚本路径。'],
     );
   }
 
@@ -116,7 +116,7 @@ Future<bool> pythonTerminalDelegate(
       backend,
       title: tool,
       stderr: [
-        'python: 暂不支持脚本参数（${operands.skip(1).join(' ')}）。'
+        'python: 不支持脚本参数（${operands.skip(1).join(' ')}）。'
             '本版运行器不向脚本传递 sys.argv，请把需要的输入写入 input.txt。',
       ],
     );

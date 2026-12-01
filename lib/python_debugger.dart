@@ -50,7 +50,7 @@ final class PythonDebugger implements StudioDebugger {
       throw ArgumentError('Python debugger requires the Python language.');
     }
     if (request.documents.isNotEmpty) {
-      throw UnsupportedError('请先保存文件；Python 调试器尚不支持未保存的源码快照。');
+      throw UnsupportedError('请先保存文件。Python 调试器不支持未保存的源码快照。');
     }
     if (heapKb < 0 || heapKb > 0x7fffffff) {
       throw ArgumentError.value(heapKb, 'heapKb');

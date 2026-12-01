@@ -768,7 +768,7 @@ class _PythonToolsBodyState extends State<PythonToolsBody> {
                 child: SelectableText(
                   [
                     module.apis.isEmpty
-                        ? 'API 以当前 MicroPython 实际支持为准。'
+                        ? '此模块未列出 API。'
                         : '支持的 API：${module.apis.join(', ')}',
                     if (module.license.isNotEmpty) '许可：${module.license}',
                     if (module.source.isNotEmpty) '来源：${module.source}',
