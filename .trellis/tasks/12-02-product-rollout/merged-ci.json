@@ -1,0 +1,175 @@
+{
+  "repo": "azurekiln2333/qflistudio-python",
+  "sha": "adf0132149c02a10cdc03e07fc2cf68b17319673",
+  "tree": "c0ea098c30f7f7d47aaf9f5bde5e22046c314a4b",
+  "runs": [
+    {
+      "name": "App Android package",
+      "id": 46811830602,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Android release APK",
+          "id": 143223705587,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "App Apple packages",
+      "id": 46811830595,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "macOS ad-hoc DMG",
+          "id": 143223705489,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "iOS unsigned IPA",
+          "id": 143223705896,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "App hosted checks",
+      "id": 46811830623,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Hosted workflow and shell syntax checks",
+          "id": 143223706026,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "windows analyzer, native and Flutter tests",
+          "id": 143223706326,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "linux analyzer, native and Flutter tests",
+          "id": 143223706369,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "App Linux package",
+      "id": 46811830518,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Linux x64 deb and tar.gz",
+          "id": 143223705700,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "App OHOS package",
+      "id": 46811830575,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "native / OpenHarmony arm64 and x86_64",
+          "id": 143223705319,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "OHOS unsigned HAP and APP",
+          "id": 143225973313,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "App Windows package",
+      "id": 46811830521,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Windows x64 installer and zip",
+          "id": 143223705469,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "Native Android build",
+      "id": 46812806236,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Android x86_64 library",
+          "id": 143227001867,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "Android arm64-v8a library",
+          "id": 143227002156,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "Android armeabi-v7a library",
+          "id": 143227002280,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "Native Apple build",
+      "id": 46812828574,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "Apple ios native library",
+          "id": 143227076004,
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "name": "Apple macos native library",
+          "id": 143227076528,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "name": "Native OHOS build",
+      "id": 46812851892,
+      "conclusion": "success",
+      "attempt": 1,
+      "jobs": [
+        {
+          "name": "OpenHarmony arm64 and x86_64",
+          "id": 143227153759,
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

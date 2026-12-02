@@ -42,3 +42,8 @@ Android uses debug signing. OHOS HAP/APP, Windows and iOS are unsigned. macOS
 uses ad-hoc signing. Distribution signing, GUI and device acceptance are
 separate follow-ups. The [cross-app research](research/cross-app-toolchain-recon.md)
 describes the baseline pending the coordinator's contract freeze.
+
+All nine workflows and all 16 jobs passed on the main merge commit on attempt 1.
+The [run and job ledger](merged-ci.json) gives the IDs. The [package report](merged-release.md)
+records the APK, HAP and APP. The [native report](merged-native.md) covers all seven native archives.
+For the archive commit itself, query `gh run list --branch main --commit <archive-commit>`.
