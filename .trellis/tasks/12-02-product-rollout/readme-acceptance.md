@@ -15,4 +15,4 @@ The English README uses the required user-facing path. Both translated READMEs l
 
 `gh release list --repo azurekiln2333/qflistudio-python --limit 5` returned no entries during review. The README makes no GitHub Releases claim.
 
-Coordinator follow-up remains: integrate this evidence file and the README commits on `main`, run and confirm the required hosted CI for the integrated revision, then recycle the docs worktree under the approved recycler path. None of those actions is recorded here as complete.
+The coordinator merged the README commits and this record in `d485789c0cd1cc9a0e9fcea5d4aa3ffbbfdc2963`. The clean documentation worktree was detached at `8ac116bd438d5d894d2fc761748bad59665e445b` and moved to `Temp/ARecyclerBin/qflistudio-python-readme-20261202`. The [integration record](integration.md) tracks the hosted results.

@@ -2,7 +2,7 @@
   "id": "product-rollout",
   "name": "product-rollout",
   "title": "Adopt workspace rules and publish Android/OHOS release inputs",
-  "description": "Execute the approved product rollout sections 0, 1 and 2 for qflistudio-python.",
+  "description": "Deliver the Python scope of rollout sections 0, 1, 2 and 5, including branch closure and three user guides.",
   "status": "in_progress",
   "dev_type": "fullstack",
   "scope": "delivery",
@@ -14,7 +14,7 @@
   "branch": "feat/product-rollout-20261202",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "adf0132149c02a10cdc03e07fc2cf68b17319673",
   "pr_url": "https://github.com/azurekiln2333/qflistudio-python/pull/1",
   "subtasks": [],
   "children": [],
@@ -25,5 +25,9 @@
     ".github/workflows/app-ohos.yml"
   ],
   "notes": "User approved task creation and execution. The coordinator owns Git and CI; Pi workers share disjoint source scopes.",
-  "meta": {}
+  "meta": {
+    "repair_pr_url": "https://github.com/azurekiln2333/qflistudio-python/pull/2",
+    "repair_commit": "e619d335d0b011758ec154e1c180528af9ea8afd",
+    "readme_merge": "d485789c0cd1cc9a0e9fcea5d4aa3ffbbfdc2963"
+  }
 }

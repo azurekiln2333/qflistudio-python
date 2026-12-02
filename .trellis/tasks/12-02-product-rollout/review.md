@@ -1,5 +1,9 @@
 # Rollout review and continuation
 
+The continuation steps recorded below describe earlier snapshots. Both PRs have
+merged. See the [integration record](integration.md) for the accepted commits,
+the cancellation regression, and the branch and worktree inventory.
+
 ## Source review
 
 All nine workflows already declare pull_request and workflow_dispatch. The
