@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "branch": "main",
+  "android": {
+    "workflow": "app-android.yml",
+    "artifact": "app-android",
+    "files": ["*.apk"],
+    "applicationId": "com.azurekiln.qfli.pyflow"
+  },
+  "ohos": {
+    "workflow": "app-ohos.yml",
+    "artifact": "app-ohos",
+    "bundleName": "com.azurekiln.qfli.pyflow",
+    "hap": ["*.hap"],
+    "app": ["*.app"]
+  }
+}

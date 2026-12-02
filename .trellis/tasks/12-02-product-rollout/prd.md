@@ -47,3 +47,12 @@ the user empties it. Do not delete files or modify another checkout.
 
 Device/GUI acceptance, distribution signing and any new core revision are
 separate tasks. Artifacts remain on GitHub.
+
+## Approved README extension
+
+The user additionally approved rollout section 5. Publish user-facing English
+README.md, Simplified docs/README.zh-CN.md and Taiwan Traditional
+docs/README.zh-TW.md. Match sections and facts across all three, use the displayed
+product name, and keep each document at 40-100 lines. Preserve developer material
+in docs/development.md or existing spec links. Use the ste-zh Chinese-smooth
+profile. Commit each README and the developer document separately.

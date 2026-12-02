@@ -427,7 +427,7 @@ void main() {
 
       expect(nativeCalled, isFalse, reason: '不该带着被丢弃的参数去执行');
       expect(output.stdout, isEmpty);
-      expect(text, contains('暂不支持脚本参数'));
+      expect(text, contains('python: 不支持脚本参数'));
       expect(text, contains('extra --flag'));
       expect(text, contains('input.txt'));
       expect(output.exitCode, kProgramNotRunExitCode);
@@ -441,10 +441,10 @@ void main() {
       });
       final shell = backend();
       final m = await run(shell, 'python -m http.server');
-      expect(m.stderr.join('\n'), contains('暂不支持 -m'));
+      expect(m.stderr.join('\n'), contains('python: 不支持 -m。'));
       expect(m.exitCode, kProgramNotRunExitCode);
       final c = await run(shell, 'python -c print(1)');
-      expect(c.stderr.join('\n'), contains('暂不支持 -c'));
+      expect(c.stderr.join('\n'), contains('python: 不支持 -c。'));
       expect(c.exitCode, kProgramNotRunExitCode);
       expect(nativeCalled, isFalse);
     });

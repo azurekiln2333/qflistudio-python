@@ -11,15 +11,19 @@
   "assignee": "lichengyu",
   "createdAt": "2026-12-02",
   "completedAt": null,
-  "branch": null,
+  "branch": "feat/product-rollout-20261202",
   "base_branch": "main",
   "worktree_path": null,
   "commit": null,
-  "pr_url": null,
+  "pr_url": "https://github.com/azurekiln2333/qflistudio-python/pull/1",
   "subtasks": [],
   "children": [],
   "parent": null,
-  "relatedFiles": ["AGENTS.md", ".github/release-artifacts.json", ".github/workflows/app-ohos.yml"],
+  "relatedFiles": [
+    "AGENTS.md",
+    ".github/release-artifacts.json",
+    ".github/workflows/app-ohos.yml"
+  ],
   "notes": "User approved task creation and execution. The coordinator owns Git and CI; Pi workers share disjoint source scopes.",
   "meta": {}
 }

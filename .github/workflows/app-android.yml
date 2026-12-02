@@ -12,6 +12,7 @@ on:
       - ".gitattributes"
       - "tool/ci/**"
       - ".github/actions/app-setup/**"
+      - ".github/release-artifacts.json"
       - ".github/workflows/app-android.yml"
   pull_request:
     paths:
@@ -24,6 +25,7 @@ on:
       - ".gitattributes"
       - "tool/ci/**"
       - ".github/actions/app-setup/**"
+      - ".github/release-artifacts.json"
       - ".github/workflows/app-android.yml"
   workflow_dispatch:
     inputs:
