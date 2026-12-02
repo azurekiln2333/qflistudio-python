@@ -32,6 +32,14 @@ flag. A pending or executing stop returns 130 with KeyboardInterrupt. Exception
 printing clears the active token before writing diagnostics. Long sleeps check
 the signal every 20 ms; arbitrary blocking native I/O is not interruptible.
 
+Desktop `PythonFfiBackend.start` returns its execution handle before dispatching
+the isolate worker. Queue dispatch in a Dart microtask so cancellation in the
+caller's same synchronous turn sets the token before any source side effect.
+Keep the token alive until the worker future settles, including launch errors.
+Cancellation after completed execution is a no-op; never relabel a successful
+completed result as exit 130. The real lifecycle test must retain both exit 130
+and the absence of the sentinel file for immediate pre-start cancellation.
+
 Android probe includes `runControl: true` and `bytecode: true`. `prepareRun`
 registers a token and returns an opaque string ID before `run` is submitted.
 `run` accepts `runId`; `cancel(runId)` signals it directly on the platform

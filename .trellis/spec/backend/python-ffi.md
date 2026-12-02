@@ -38,6 +38,9 @@ explicitly choose either transport.
   no-op after completion. Never capture FFI bindings or native function pointers
   in the worker closure. Apple app linker flags must retain execute and all
   cancellation exports as well as result_free/version.
+- Dispatch the worker through a microtask after returning the handle. Immediate
+  same-turn cancellation must set the token before the worker can execute source.
+  Retain result cleanup on launch failure and the real native exit status.
 - Windows uses OS-native UTF-8 paths, locking, clocks and module readers.
   Both tracked port headers must agree. Do not modify upstream lexer syntax.
 - Apple local pods stage compilation units under their pod root; sibling ../
@@ -52,6 +55,7 @@ explicitly choose either transport.
 | Syntax check | No Python side effect or project artifact |
 | Compilation with artifactOutput | Upstream .mpy written without executing |
 | Pending/running stop | Exit 130; previous stdout retained; subsequent run works |
+| Cancel immediately after start | Exit 130; source creates no sentinel file |
 | Concurrent runs | Separate results; serialized C VM state |
 | Native exception / explicit exit | Real traceback and exit code preserved |
 
