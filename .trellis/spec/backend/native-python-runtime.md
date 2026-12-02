@@ -163,6 +163,15 @@ File format/version and integer-width compatibility are enforced by upstream.
 Keep both port configs and generated qstr headers synchronized; do not edit
 upstream serializer or invent a different bytecode format.
 
+The PIE adapter emits a reusable `micropython-bytecode` descriptor only after
+checking the complete four-byte header: `M`, format version 6, feature/native
+architecture byte 0, and small-int width 63. Both supported Android ABIs use
+64-bit pointer-width integers and upstream object representation A. Read all
+four bytes with short-read/EINTR handling before declaring `abi:none`; the
+suffix or magic/version alone does not establish this contract. Hash and size
+the completed borrowed output object, then prove source-free rerun on a hosted
+runner. Revisit this check when the pinned runtime or object layout changes.
+
 The tools page discovers .py/.mpy and exposes compile/stop commands. Compilation
 saves a sibling .mpy and refreshes the file list. Source-only commands are
 disabled for bytecode. Retain the run callback while working, cancel on page
@@ -297,6 +306,11 @@ window. Task evidence must identify the actual source and artifact tested.
 - Android: build APK, inspect all ABI libraries and 16 KiB ELF/ZIP alignment,
   install on emulator, verify all debug JNI self-checks and an editor project
   that imports a helper, consumes `input.txt` and writes a project file.
+- `native/toolchain/tests/protocol_test.py` checks the real PIE/runtime pair on
+  hosted Linux. The owned-group stop case retains driver/worker pidfds, proves
+  inherited session/group identity, pipe EOF and worker reaping, then restores
+  subreaper state. This is component evidence; it does not satisfy the separate
+  Next-UID foreign-directory, signer-set, API 29 or actual 16 KiB device gates.
 - Keep JNI result/native classes and constructor with `@Keep`; verify an
   installed release APK after shrinking. Supply the self-check class for all
   three Android variants; only debug executes it.

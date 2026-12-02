@@ -83,7 +83,7 @@ jobs:
             -ignore '^label "macos-15-intel" is unknown' .github/workflows/*.yml
           while IFS= read -r script; do
             bash -n "$script"
-          done < <(find tool/ci .github/actions native/tools -type f -name '*.sh' -print)
+          done < <(find tool/ci .github/actions native/tools native/tests -type f -name '*.sh' -print)
 
   host:
     name: ${{ matrix.platform }} analyzer, native and Flutter tests
@@ -134,12 +134,12 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: git diff --exit-code -- pubspec.lock
 
-      - name: Linux native prerequisites and C smoke
+      - name: Linux native prerequisites and C runtime regressions
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes gcc cmake ninja-build libgtk-3-dev
-          bash tool/ci/run_logged.sh "C runtime smoke" sh native/tests/run_host.sh
+          sudo apt-get install --yes gcc g++ cmake ninja-build libgtk-3-dev
+          bash tool/ci/run_logged.sh "C runtime regressions" sh native/tests/run_host.sh
 
       - name: Build fresh host FFI library
         id: native
@@ -159,6 +159,26 @@ jobs:
           for variable in QFLI_PY_CONTENT_TEST_LIBRARY QFLI_PYTHON_TEST_LIBRARY QFLI_PY_DEBUG_TEST_LIBRARY; do
             echo "$variable=$absolute" >> "$GITHUB_ENV"
           done
+
+      - name: Build and check Linux toolchain drivers
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.native.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "toolchain configure" \
+            cmake -S native/toolchain -B native/build/toolchain-host -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DQFLI_TOOLCHAIN_BUILD_TESTS=ON \
+            "-DQFLI_PY_RUNTIME_LIBRARY=$QFLI_PYTHON_TEST_LIBRARY"
+          bash tool/ci/run_logged.sh "toolchain build" \
+            cmake --build native/build/toolchain-host --parallel 2 \
+            --target qfli_toolchain qfli_python qfli_toolchain_primitives_test
+          bash tool/ci/run_logged.sh "toolchain primitive regressions" \
+            native/build/toolchain-host/qfli_toolchain_primitives_test
+          bash tool/ci/run_logged.sh "toolchain protocol regressions" \
+            python3 -B native/toolchain/tests/protocol_test.py \
+            --driver "$PWD/native/build/toolchain-host/libqfli_toolchain.so" \
+            --cli "$PWD/native/build/toolchain-host/libqfli_python.so" \
+            --runtime "$QFLI_PYTHON_TEST_LIBRARY" \
+            --assets "$PWD/assets/python_stdlib"
 
       - name: Real native debugger regressions
         if: ${{ !cancelled() && steps.native.outcome == 'success' }}

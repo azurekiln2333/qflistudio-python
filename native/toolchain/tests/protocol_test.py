@@ -1,0 +1,628 @@
+#!/usr/bin/env python3
+"""Real-runtime driver/CLI regressions. Execute only on GitHub-hosted runners."""
+import argparse
+import copy
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+CONFIG = None
+SHA = "0123456789abcdef" * 4
+SESSION = "0123456789abcdef" * 2
+# The pinned pointer-width mp_int_t/default object representation A has 63 bits
+# on both packaged 64-bit ABIs. persistentcode.c saves zero feature/native bits.
+MPY_HEADER = b"M\x06\x00\x3f"
+
+
+def closed_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate event key")
+        result[key] = value
+    return result
+
+
+class ProtocolTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="qfli-protocol-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.project = self.root / "project"
+        self.output = self.root / "output"
+        self.session = self.root / "session"
+        for path in (self.project, self.output, self.session):
+            path.mkdir(mode=0o700)
+            path.chmod(0o700)
+        self.assets_root = self.root / "leased-assets"
+        self.modules = self.assets_root / "stdlib"
+        self.modules.mkdir(parents=True, mode=0o700)
+        for source in CONFIG.assets.glob("*.py"):
+            shutil.copyfile(source, self.modules / source.name)
+        self.request_file = self.session / "request.json"
+        self.env = os.environ.copy()
+        self.env.pop("LD_PRELOAD", None)
+        self.env["LD_LIBRARY_PATH"] = str(CONFIG.runtime.parent)
+        self.env["QFLI_PYFLOW_ASSETS_ROOT"] = str(self.assets_root)
+        self.lease = {
+            "packageName": "com.azurekiln.qfli.pyflow.toolchain",
+            "longVersionCode": "1",
+            "abi": "arm64-v8a" if platform.machine() in ("aarch64", "arm64") else "x86_64",
+            "manifestSha256": SHA,
+        }
+        self.request = {
+            "protocol": "qfli-toolchain/1", "sessionId": SESSION,
+            "action": "run", "language": "python", "projectRoot": str(self.project),
+            "entry": "main.py", "outputDir": str(self.output),
+            "assetsRoot": str(self.assets_root), "timeoutMs": 10000,
+            "argv": [], "lease": self.lease,
+        }
+        self.source("print(42)\n")
+
+    def source(self, text, name="main.py"):
+        path = self.project / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8") if isinstance(text, str) else text)
+        return path
+
+    def save_request(self, request=None, raw=None):
+        data = raw if raw is not None else json.dumps(
+            self.request if request is None else request,
+            ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        self.request_file.write_bytes(data)
+        self.request_file.chmod(0o600)
+
+    def frames(self, process, expect_terminal=True):
+        if not process.stdout:
+            self.assertNotEqual(process.returncode, 0)
+            self.assertTrue(process.stderr)
+            return []
+        self.assertTrue(process.stdout.endswith(b"\n"))
+        self.assertLessEqual(len(process.stdout), 1048576)
+        raw_lines = process.stdout.splitlines(keepends=True)
+        self.assertLessEqual(len(raw_lines), 8192)
+        frames = []
+        retained = 0
+        terminal = []
+        for number, line in enumerate(raw_lines, 1):
+            self.assertLessEqual(len(line), 65536)
+            self.assertTrue(line.endswith(b"\n"))
+            value = json.loads(line.decode("utf-8", "strict"), object_pairs_hook=closed_object)
+            self.assertEqual(value["protocol"], "qfli-toolchain/1")
+            self.assertEqual(value["sessionId"], SESSION)
+            self.assertEqual(value["seq"], number)
+            event = value["event"]
+            fields = {"protocol", "sessionId", "seq", "event"}
+            if event == "accepted":
+                fields.add("lease")
+                self.assertEqual(number, 1)
+                self.assertEqual(value["lease"], self.lease)
+            elif event in ("stdout", "stderr"):
+                fields.add("text")
+                count = len(value["text"].encode("utf-8"))
+                self.assertLessEqual(count, 4096)
+                retained += count
+            elif event == "artifact":
+                fields.add("artifact")
+                artifact = value["artifact"]
+                self.assertEqual(set(artifact), {"id", "path", "type", "size", "sha256", "abi", "runMode"})
+                self.assertEqual(artifact["id"], "program")
+                self.assertEqual(artifact["path"], "program.mpy")
+                self.assertEqual(artifact["type"], "micropython-bytecode")
+                self.assertEqual(artifact["abi"], "none")
+                self.assertEqual(artifact["runMode"], "vm")
+                data = (self.output / artifact["path"]).read_bytes()
+                self.assertEqual(artifact["size"], len(data))
+                self.assertEqual(artifact["sha256"], hashlib.sha256(data).hexdigest())
+                self.assertGreaterEqual(len(data), len(MPY_HEADER))
+                self.assertLessEqual(len(data), 33554432)
+                self.assertEqual(data[:len(MPY_HEADER)], MPY_HEADER)
+            elif event in ("done", "error"):
+                terminal.append(value)
+                fields.update(("exitCode", "outputTruncated"))
+                self.assertIs(type(value["exitCode"]), int)
+                self.assertIn(value["exitCode"], range(256))
+                self.assertIs(type(value["outputTruncated"]), bool)
+                if event == "error":
+                    fields.update(("code", "text"))
+                    retained += len(value["text"].encode("utf-8"))
+                    self.assertNotEqual(value["exitCode"], 0)
+                self.assertEqual(number, len(raw_lines))
+                self.assertEqual(value["exitCode"], process.returncode)
+            else:
+                self.fail("unknown event: " + event)
+            self.assertEqual(set(value), fields)
+            frames.append(value)
+        self.assertEqual(frames[0]["event"], "accepted")
+        self.assertLessEqual(retained, 131072)
+        if expect_terminal:
+            self.assertEqual(len(terminal), 1)
+        return frames
+
+    def invoke(self, request=None, raw=None, stdin=b"", env=None, cwd=None, save=True):
+        if save:
+            self.save_request(request, raw)
+        process = subprocess.run(
+            [str(CONFIG.driver), "--qfli-request", str(self.request_file)],
+            input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=cwd or self.project, env=env or self.env, timeout=20, check=False)
+        return process, self.frames(process)
+
+    def text(self, frames, stream="stdout"):
+        return "".join(frame["text"] for frame in frames if frame["event"] == stream)
+
+    def rejected(self, request=None, raw=None, **kwargs):
+        process, frames = self.invoke(request=request, raw=raw, **kwargs)
+        self.assertNotEqual(process.returncode, 0)
+        self.assertFalse(any(frame["event"] == "artifact" for frame in frames))
+        self.assertFalse((self.project / "sentinel").exists())
+        if not frames:
+            self.assertEqual(process.returncode, 2)
+            self.assertEqual(process.stderr, b"qfli-python: invalid request envelope\n")
+            self.assertLessEqual(len(process.stderr), 4096)
+        return frames
+
+    def test_run_streams_argv_raw_stdin_eof(self):
+        self.source("import sys\nprint(sys.argv)\n"
+                    "data=sys.stdin.buffer.read()\nsys.stdout.buffer.write(data)\n"
+                    "print(sys.stdin.buffer.read())\nsys.stderr.write('ERR\\n')\n")
+        self.request["argv"] = ["参数😀", "", "--not-a-driver-flag"]
+        process, frames = self.invoke(stdin=b"A\0B\r\n")
+        self.assertEqual(process.returncode, 0)
+        self.assertIn("参数😀", self.text(frames))
+        self.assertIn("--not-a-driver-flag", self.text(frames))
+        self.assertIn("A\0B\r\n", self.text(frames))
+        self.assertIn("b''", self.text(frames))
+        self.assertEqual(self.text(frames, "stderr"), "ERR\n")
+
+    def test_incremental_utf8_replacement_and_streaming(self):
+        self.source("import sys,time\n"
+                    "sys.stdout.buffer.write(b'\\xf0')\ntime.sleep_ms(20)\n"
+                    "sys.stdout.buffer.write(b'\\x9f\\x98')\ntime.sleep_ms(20)\n"
+                    "sys.stdout.buffer.write(b'\\x80\\xc0\\xaf\\xe2\\x82')\n"
+                    "sys.stderr.buffer.write(b'\\xffZ\\0')\n")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.text(frames), b"\xf0\x9f\x98\x80\xc0\xaf\xe2\x82".decode("utf-8", "replace"))
+        self.assertEqual(self.text(frames, "stderr"), "\ufffdZ\0")
+        self.source("import time\nprint('before')\ntime.sleep_ms(1500)\nprint('after')\n")
+        self.save_request()
+        with subprocess.Popen([str(CONFIG.driver), "--qfli-request", str(self.request_file)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              cwd=self.project, env=self.env) as child:
+            child.stdin.close()
+            first = json.loads(child.stdout.readline())
+            self.assertEqual(first["event"], "accepted")
+            streamed = ""
+            while "before" not in streamed:
+                ready, _, _ = select.select([child.stdout], [], [], 5)
+                self.assertTrue(ready, "driver must flush streaming output")
+                output = json.loads(child.stdout.readline())
+                if output["event"] == "stdout":
+                    streamed += output["text"]
+                self.assertNotIn(output["event"], ("done", "error"))
+            self.assertIsNone(child.poll(), "stdout must stream before execution completes")
+            child.stdout.read()
+            self.assertEqual(child.wait(timeout=10), 0)
+
+    def test_analyze_compile_without_source_effect_and_source_free_mpy(self):
+        self.source("open('sentinel','w').close()\nprint('compiled')\n")
+        self.request["action"] = "analyze"
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertFalse((self.project / "sentinel").exists())
+        self.assertFalse(list(self.output.iterdir()))
+        self.request["action"] = "compile"
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertFalse((self.project / "sentinel").exists())
+        self.assertEqual(sum(frame["event"] == "artifact" for frame in frames), 1)
+        shutil.copyfile(self.output / "program.mpy", self.project / "program.mpy")
+        (self.project / "main.py").unlink()
+        self.request.update(action="run", entry="program.mpy")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.text(frames), "compiled\n")
+        self.assertTrue((self.project / "sentinel").exists())
+        cli = subprocess.run([str(CONFIG.cli), "program.mpy"], input=b"", cwd=self.project,
+                             env=self.env, capture_output=True, timeout=10, check=False)
+        self.assertEqual(cli.returncode, 0)
+        self.assertEqual(cli.stdout, b"compiled\n")
+        self.assertEqual(cli.stderr, b"")
+
+    def test_compiled_header_size_hash_and_source_free_corpus(self):
+        sources = (
+            ("print('header')\n", "header\n"),
+            ("def outer(n):\n def inner(x):\n  return x+n\n return inner\n"
+             "print(outer(5)(7))\n", "12\n"),
+            ("print('参数😀')\nprint(1 << 60)\n", "参数😀\n1152921504606846976\n"),
+        )
+        for number, (source, expected) in enumerate(sources):
+            with self.subTest(case=number):
+                self.source(source)
+                self.request.update(action="compile", entry="main.py")
+                process, frames = self.invoke()
+                self.assertEqual(process.returncode, 0)
+                artifacts = [frame["artifact"] for frame in frames if frame["event"] == "artifact"]
+                self.assertEqual(len(artifacts), 1)
+                # frames() independently verifies all four header bytes, size and SHA-256.
+                bytecode = "corpus-%d.mpy" % number
+                shutil.copyfile(self.output / "program.mpy", self.project / bytecode)
+                (self.project / "main.py").unlink()
+                self.request.update(action="run", entry=bytecode)
+                process, frames = self.invoke()
+                self.assertEqual(process.returncode, 0)
+                self.assertEqual(self.text(frames), expected)
+                (self.output / "program.mpy").unlink()
+
+    def test_analyze_compile_reject_stdin_before_vm_or_artifact(self):
+        self.source("open('sentinel','w').close()")
+        for action in ("analyze", "compile"):
+            with self.subTest(action=action):
+                self.request["action"] = action
+                frames = self.rejected(stdin=b"unexpected\0input")
+                self.assertEqual(frames[-1]["event"], "error")
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertFalse(list(self.output.iterdir()))
+                self.assertFalse((self.project / "sentinel").exists())
+
+    def test_compile_failure_never_promotes_artifact(self):
+        self.source("def broken(:\n")
+        self.request["action"] = "compile"
+        frames = self.rejected()
+        self.assertEqual(frames[-1]["code"], "compile_failed")
+        self.assertFalse((self.output / "program.mpy").exists())
+
+    def test_output_fresh_exclusive_nofollow(self):
+        self.request["action"] = "compile"
+        target = self.output / "program.mpy"
+        target.write_bytes(b"old-preserved")
+        self.rejected()
+        self.assertEqual(target.read_bytes(), b"old-preserved")
+        target.unlink()
+        outside = self.root / "outside"
+        outside.write_bytes(b"outside-preserved")
+        target.symlink_to(outside)
+        self.rejected()
+        self.assertEqual(outside.read_bytes(), b"outside-preserved")
+        self.assertTrue(target.is_symlink())
+
+    def test_strict_request_json_utf8_duplicates_numbers(self):
+        self.source("open('sentinel','w').close()")
+        valid = json.dumps(self.request, separators=(",", ":")).encode()
+        invalid = [valid[:-1] + b',"action":"run"}',
+                   valid[:-1] + b',"\\u0061ction":"run"}',
+                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":1e4'),
+                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":10000.0'),
+                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":9223372036854775808'),
+                   valid.replace(b'"argv":[]', b'"argv":["\\ud800"]'),
+                   valid.replace(b'"argv":[]', b'"argv":["\xc0\xaf"]'),
+                   valid + b'{}', b'\xef\xbb\xbf' + valid, b' ' * 65537]
+        for data in invalid:
+            with self.subTest(data=data[:60]):
+                self.assertEqual(self.rejected(raw=data), [])
+
+    def test_untrusted_envelope_and_trusted_validation_failure(self):
+        self.source("open('sentinel','w').close()")
+        for field, value in (("protocol", "caller-secret"),
+                             ("sessionId", "caller-secret"), ("lease", {})):
+            request = copy.deepcopy(self.request)
+            request[field] = value
+            with self.subTest(untrusted=field):
+                frames = self.rejected(request)
+                self.assertEqual(frames, [])
+                self.assertFalse(list(self.output.iterdir()))
+        for field, value in (("unknown", "caller-secret"),
+                             ("action", "caller-secret"),
+                             ("entry", "../caller-secret.py")):
+            request = copy.deepcopy(self.request)
+            request[field] = value
+            with self.subTest(trusted=field):
+                process, frames = self.invoke(request)
+                self.assertEqual(process.returncode, 1)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[0]["lease"], self.lease)
+                self.assertNotIn(b"caller-secret", process.stdout + process.stderr)
+                self.assertEqual(process.stderr, b"")
+                self.assertFalse((self.project / "sentinel").exists())
+                self.assertFalse(list(self.output.iterdir()))
+
+    def test_closed_fields_language_extensions_limits(self):
+        self.source("open('sentinel','w').close()")
+        for key, value in [("unknown", 1), ("timeoutMs", True), ("timeoutMs", 999),
+                           ("timeoutMs", 120001), ("language", "javascript"),
+                           ("action", "format"), ("entry", "main.py/"),
+                           ("entry", "../main.py"), ("entry", "main.txt"),
+                           ("options", {"output": "/elsewhere"}),
+                           ("argv", ["x"] * 65), ("argv", ["x" * 4097]),
+                           ("argv", ["x" * 4096] * 5), ("argv", ["a\0b"])]:
+            request = copy.deepcopy(self.request)
+            request[key] = value
+            with self.subTest(key=key, value=str(value)[:50]):
+                self.rejected(request)
+        for key in self.request:
+            request = copy.deepcopy(self.request)
+            del request[key]
+            with self.subTest(missing=key):
+                self.rejected(request)
+
+    def test_lease_shapes_exact_package_and_abi(self):
+        for key, value in [("packageName", "com.azurekiln.qfli.pyflow"),
+                           ("longVersionCode", 1), ("longVersionCode", "01"),
+                           ("longVersionCode", "+1"), ("longVersionCode", "9223372036854775808"),
+                           ("abi", "armeabi-v7a"), ("manifestSha256", "A" * 64),
+                           ("manifestSha256", "a" * 63), ("extra", 1)]:
+            request = copy.deepcopy(self.request)
+            request["lease"][key] = value
+            with self.subTest(key=key, value=value):
+                self.assertEqual(self.rejected(request), [])
+
+    def test_path_modes_symlinks_and_assets_pin(self):
+        self.save_request()
+        self.request_file.chmod(0o644)
+        self.rejected(save=False)
+        self.request_file.chmod(0o600)
+        original = self.session / "actual.json"
+        self.request_file.rename(original)
+        self.request_file.symlink_to(original)
+        self.rejected(save=False)
+        self.request_file.unlink()
+        self.save_request()
+        self.output.chmod(0o755)
+        self.rejected()
+        self.output.chmod(0o700)
+        source = self.project / "actual.py"
+        self.source("open('sentinel','w').close()", "actual.py")
+        (self.project / "main.py").unlink()
+        (self.project / "main.py").symlink_to(source)
+        self.rejected()
+        (self.project / "main.py").unlink()
+        self.source("print(42)")
+        env = self.env.copy()
+        env["QFLI_PYFLOW_ASSETS_ROOT"] = str(self.root)
+        self.rejected(env=env)
+        modules = self.assets_root / "real-stdlib"
+        self.modules.rename(modules)
+        self.modules.symlink_to(modules, target_is_directory=True)
+        self.rejected()
+        self.modules.unlink()
+        modules.rename(self.modules)
+        request = copy.deepcopy(self.request)
+        request["projectRoot"] += "/."
+        self.rejected(request)
+        self.rejected(cwd=self.root)
+
+    def test_joint_output_budget_and_utf8_boundaries(self):
+        self.source("import sys\nsys.stdout.write('😀'*40000)\nsys.stderr.write('z'*20000)\n")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertTrue(frames[-1]["outputTruncated"])
+        stdout = self.text(frames)
+        stderr = self.text(frames, "stderr")
+        retained = len(stdout.encode()) + len(stderr.encode())
+        self.assertGreaterEqual(retained, 131069)
+        self.assertLessEqual(retained, 131072)
+        self.assertEqual(stdout, "😀" * len(stdout))
+        self.assertEqual(stderr, "z" * len(stderr))
+
+    def test_raw_stdin_cap_eof_timeout_and_runtime_timeout(self):
+        self.source("import sys\nprint(len(sys.stdin.buffer.read()))\n")
+        process, frames = self.invoke(stdin=b"x" * 1048576)
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.text(frames), "1048576\n")
+        self.rejected(stdin=b"x" * 1048577)
+        self.source("while True: pass\n")
+        self.request["timeoutMs"] = 1000
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 124)
+        self.assertEqual(frames[-1]["code"], "timeout")
+        self.source("open('sentinel','w').close()")
+        self.save_request()
+        child = subprocess.Popen([str(CONFIG.driver), "--qfli-request", str(self.request_file)],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 cwd=self.project, env=self.env)
+        try:
+            child.wait(timeout=8)
+            child.stdin.close()
+            data = subprocess.CompletedProcess(child.args, child.returncode,
+                                               child.stdout.read(), child.stderr.read())
+            frames = self.frames(data)
+            self.assertEqual(child.returncode, 124)
+            self.assertFalse((self.project / "sentinel").exists())
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+            child.stdin.close()
+            child.stdout.close()
+            child.stderr.close()
+
+    def test_owned_linux_group_stop_reaps_driver_worker_and_pipe_eof(self):
+        # Component fixture only: this is not a Next-UID/signer/device stop proof.
+        # Become the orphan reaper so a killed driver's real worker is observed
+        # and reaped here, rather than relying on the hosted runner's init.
+        libc = ctypes.CDLL(None, use_errno=True)
+        previous_subreaper = ctypes.c_int()
+        self.assertEqual(libc.prctl(37, ctypes.byref(previous_subreaper), 0, 0, 0), 0,
+                         "PR_GET_CHILD_SUBREAPER must succeed")
+        self.assertEqual(libc.prctl(36, 1, 0, 0, 0), 0,
+                         "PR_SET_CHILD_SUBREAPER must succeed")
+        child = None
+        handles = []
+        owned_group = False
+        try:
+            self.source("import time\nprint('owned-group-ready')\n"
+                        "while True: time.sleep_ms(100)\n")
+            self.request["timeoutMs"] = 120000
+            self.save_request()
+            child = subprocess.Popen(
+                [str(CONFIG.driver), "--qfli-request", str(self.request_file)],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cwd=self.project, env=self.env, start_new_session=True, bufsize=0)
+            # Popen returns only after the requested setsid and exec succeed.
+            owned_group = True
+            handles.append(os.pidfd_open(child.pid))
+            self.assertNotEqual(child.pid, os.getpgrp())
+            self.assertEqual(os.getpgid(child.pid), child.pid)
+            self.assertEqual(os.getsid(child.pid), child.pid)
+            child.stdin.close()
+            child.stdin = None
+            prefix = bytearray()
+            pending = bytearray()
+            streamed = ""
+            deadline = time.monotonic() + 10
+            while "owned-group-ready\n" not in streamed:
+                remaining = deadline - time.monotonic()
+                self.assertGreater(remaining, 0, "real runtime must become ready before stop")
+                ready, _, _ = select.select([child.stdout], [], [], remaining)
+                self.assertTrue(ready, "real runtime readiness output timed out")
+                data = os.read(child.stdout.fileno(), 4096)
+                self.assertTrue(data, "driver exited before runtime readiness")
+                prefix.extend(data)
+                pending.extend(data)
+                self.assertLessEqual(len(prefix), 1048576)
+                while b"\n" in pending:
+                    line, _, rest = pending.partition(b"\n")
+                    pending = bytearray(rest)
+                    frame = json.loads(line.decode("utf-8", "strict"), object_pairs_hook=closed_object)
+                    self.assertNotIn(frame["event"], ("done", "error"))
+                    if frame["event"] == "stdout":
+                        streamed += frame["text"]
+            children = Path("/proc/%d/task/%d/children" % (child.pid, child.pid))
+            worker_pids = [int(value) for value in children.read_text().split()]
+            self.assertEqual(len(worker_pids), 1, "driver must own exactly one real runtime worker")
+            worker = worker_pids[0]
+            handles.append(os.pidfd_open(worker))
+            self.assertEqual(os.getpgid(worker), child.pid)
+            self.assertEqual(os.getsid(worker), child.pid)
+            self.assertEqual(select.select(handles, [], [], 0)[0], [],
+                             "both exact processes must be alive before group stop")
+            os.killpg(child.pid, signal.SIGTERM)
+            # communicate() can return only after both captured output pipes reach
+            # EOF, including the runtime worker's inherited stderr write handle.
+            tail, stderr = child.communicate(timeout=5)
+            self.assertEqual(child.returncode, -signal.SIGTERM)
+            for handle in handles:
+                self.assertEqual(select.select([handle], [], [], 5)[0], [handle],
+                                 "every retained process handle must become terminal")
+            reaped, status = os.waitpid(worker, 0)
+            self.assertEqual(reaped, worker)
+            self.assertEqual(os.waitstatus_to_exitcode(status), -signal.SIGTERM)
+            with self.assertRaises(ProcessLookupError):
+                os.killpg(child.pid, 0)
+            owned_group = False  # Both original processes are reaped; never signal again.
+            frames = self.frames(subprocess.CompletedProcess(
+                child.args, child.returncode, bytes(prefix) + tail, stderr), expect_terminal=False)
+            self.assertEqual(self.text(frames), "owned-group-ready\n")
+            self.assertFalse(any(frame["event"] in ("done", "error") for frame in frames))
+            self.assertEqual(stderr, b"")
+        finally:
+            try:
+                if child is not None:
+                    if owned_group:
+                        try:
+                            os.killpg(child.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                    elif child.returncode is None:
+                        child.kill()
+                    if child.returncode is None:
+                        child.communicate(timeout=5)
+                    # Reap only descendants of the new, owned group on failure.
+                    # Popen retains ownership of reaping the driver itself.
+                    if owned_group:
+                        deadline = time.monotonic() + 5
+                        while True:
+                            try:
+                                pid, _ = os.waitpid(-child.pid, os.WNOHANG)
+                            except ChildProcessError:
+                                break
+                            if pid == 0:
+                                if time.monotonic() >= deadline:
+                                    self.fail("owned runtime descendants did not terminate")
+                                time.sleep(0.01)
+            finally:
+                if child is not None:
+                    for pipe in (child.stdin, child.stdout, child.stderr):
+                        if pipe is not None:
+                            pipe.close()
+                for handle in handles:
+                    os.close(handle)
+                self.assertEqual(libc.prctl(36, previous_subreaper.value, 0, 0, 0), 0,
+                                 "restore child-subreaper state")
+
+    def test_nonzero_exit_parity_and_malformed_bytecode(self):
+        for code, expected in ((7, 7), (255, 255), (256, 0), (-1, 255)):
+            self.source("import sys\nsys.exit(%d)\n" % code)
+            process, frames = self.invoke()
+            self.assertEqual(process.returncode, expected)
+            self.assertEqual(frames[-1]["event"], "done")
+            self.assertEqual(frames[-1]["exitCode"], expected)
+        self.source(b"not-bytecode", "bad.mpy")
+        self.request["entry"] = "bad.mpy"
+        process, frames = self.invoke()
+        self.assertNotEqual(process.returncode, 0)
+        self.assertTrue(self.text(frames, "stderr"))
+
+    def test_leased_modules_and_raw_cli_parity(self):
+        self.source("import base64,sys\nprint(base64.b64encode(b'leased'))\n"
+                    "print(sys.argv[1])\nsys.stdout.buffer.write(sys.stdin.buffer.read())\n"
+                    "sys.stderr.buffer.write(b'\\xff\\0ERR')\nsys.exit(7)\n")
+        child = subprocess.run([str(CONFIG.cli), "main.py", "参数😀"], input=b"x\0y\r\n",
+                               cwd=self.project, env=self.env, capture_output=True, timeout=10, check=False)
+        self.assertEqual(child.returncode, 7)
+        self.assertEqual(child.stdout, "b'bGVhc2Vk'\n参数😀\nx\0y\r\n".encode())
+        self.assertEqual(child.stderr, b"\xff\0ERR")
+        self.assertNotIn(b"qfli-toolchain/1", child.stdout)
+        version = subprocess.run([str(CONFIG.cli), "--version"], input=b"", cwd=self.project,
+                                 env=self.env, capture_output=True, timeout=10, check=False)
+        self.assertEqual(version.returncode, 0)
+        self.assertIn(b"MicroPython", version.stdout)
+        for argv in ([], ["-c", "print(1)"], ["-m", "module"], ["--unknown"], ["main.txt"]):
+            with self.subTest(argv=argv):
+                result = subprocess.run([str(CONFIG.cli)] + argv, input=b"", cwd=self.project,
+                                        env=self.env, capture_output=True, timeout=10, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(result.stdout)
+
+    def test_sha_boundary_vectors_against_hashlib(self):
+        binary = CONFIG.driver.parent / "qfli_toolchain_primitives_test"
+        self.assertTrue(binary.is_file(), "build QFLI_TOOLCHAIN_BUILD_TESTS=ON on the runner")
+        subprocess.run([str(binary)], check=True, timeout=20, env=self.env)
+        for size in (0, 1, 55, 56, 63, 64, 65, 127, 128, 1000000):
+            digest = subprocess.check_output([str(binary), "--hash-a", str(size)],
+                                             env=self.env, timeout=20).decode().strip()
+            self.assertEqual(digest, hashlib.sha256(b"a" * size).hexdigest())
+
+
+def main():
+    global CONFIG
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("driver", "cli", "runtime", "assets"):
+        parser.add_argument("--" + option, required=True, type=lambda p: Path(p).resolve(strict=True))
+    CONFIG, rest = parser.parse_known_args()
+    if not sys.platform.startswith("linux"):
+        parser.error("Run this real POSIX corpus on a GitHub-hosted Linux runner")
+    if not CONFIG.assets.is_dir() or not (CONFIG.assets / "base64.py").is_file():
+        parser.error("--assets must be the exact leased Python module root containing base64.py")
+    # Load the same imported binary explicitly: no fallback to an installed interpreter.
+    runtime = ctypes.CDLL(str(CONFIG.runtime))
+    runtime.qfli_py_version.restype = ctypes.c_char_p
+    if not runtime.qfli_py_version():
+        parser.error("The supplied real runtime has no version")
+    unittest.main(argv=[sys.argv[0]] + rest, verbosity=2)
+
+
+if __name__ == "__main__":
+    main()
