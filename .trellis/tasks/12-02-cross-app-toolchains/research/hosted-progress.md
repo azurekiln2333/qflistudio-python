@@ -1,0 +1,70 @@
+# Python toolchain hosted progress
+
+This task remains in progress on draft PR 3. Component success does not establish
+Next-UID execution, release eligibility or an OHOS receiver. All validation below
+ran on GitHub-hosted runners; artifacts remain on GitHub.
+
+## Runtime baseline
+
+Commit `0f33b4458b50088ae2b2284d1827115bab854124` adds the borrowed byte-oriented
+runtime entry. All nine PR workflows passed. App hosted checks run `46870149307`
+reported 100 native smoke assertions and 83 new runtime assertions passed.
+Windows Flutter reported 265 passed; Linux reported 254 passed and 11 skips.
+Both analyzers reported no issues. These runs predate the PIE adapter files.
+
+## PIE protocol feedback
+
+Commit `e4be778f3ab5293db39c74611208a7bd090ce62e` adds the true PIE drivers and
+Linux protocol corpus. Commit `6e968c723681b410782f211135cbf325503fad26` updates
+the task to frozen Next amendment 1. At the latter commit, eight PR workflows
+passed and App hosted checks run `46882239140` failed in Linux job
+`143464052921`, step `Build and check Linux toolchain drivers`.
+
+The real-runtime corpus ran 18 tests; one Unicode argv expectation failed.
+MicroPython list repr escapes non-ASCII code points. The fixture incorrectly
+expected an unescaped string inside `print(sys.argv)`. The other 17 cases passed,
+including actual bytecode compile/source-free rerun, byte I/O, limits and owned
+Linux process-group termination/reaping. Windows checks and workflow syntax
+checks passed. Superseded canceled runs are not counted as test failures.
+
+Commit `ec0c8749b69c8c859e874fae3a1ab889012f67c0` fixes the fixture by directly
+printing the argument, retains structural list checks, and adds amendment-1
+stdin presence and assets-root tests. Root and independent source review found
+no blocker. PR App hosted checks run `46910028186` passed all three jobs. Linux
+job `143562625677` ran 25 protocol tests with zero failures/errors, including the
+Unicode fix and seven new amendment cases. Native runtime assertions remained
+83/83. Both hosts passed 46 CI helper tests, 30 native debugger tests, 38 Python
+real-VM/audit tests and four source-overlay tests. At this observation, eight of
+nine PR workflows had completed successfully; App Apple packages was still
+running. The completed runs are Native Android `46910027962`, Native OHOS
+`46910028034`, Native Apple `46910028293`, App Android `46910028108`, App OHOS
+`46910028480`, App Linux `46910028238`, App Windows `46910027971` and the checks
+run above. App Apple is `46910028074`. These runs predate the packaging changes
+below and do not validate their bytes.
+
+## Android packaging component
+
+The next component adds a pure AGP universal module and hosted staging after
+the ordinary app APK finishes. It imports the two final app runtime members
+unchanged, strips only the new PIE executables, inventories six final native
+members and sixteen leased data members, and compares the packaged bytes.
+Inspection covers ELF machine/PIE/dependencies/alignment, exact APK members,
+canonical capabilities and typed, node-local Android manifest metadata.
+
+Root and an independent source reviewer found no component blocker. New helper
+fixtures run through existing Linux/Windows discovery; real Android packaging
+and inspection still need hosted execution of this component. The output stays
+on runner diagnostic staging. It has no contract provenance, candidate/gate/
+promotion receipt or final toolchain artifact upload while the external pins
+are missing. Source inspection is not Android execution evidence.
+
+## External integration gates
+
+- Contract: Next `a22773e89f6a04bfcb3006342c10da84fd1217cb`, revision 1 amendment 1.
+- Core S3: owner confirms no implementation candidate/API/green run yet.
+- Next gate: reviewed green reusable workflow, uploader/verifier and test-source
+  implementation receipts remain pending. Closed schema examples are synthetic.
+- No final extension artifact is published. Candidate promotion must use exact
+  same-run/attempt outputs and the unchanged original APK members.
+- Linux component proof is not Next app UID, current signer-set equality,
+  API 29 or actual x86_64 16 KiB execution proof. OHOS remains unavailable.

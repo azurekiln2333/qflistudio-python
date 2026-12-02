@@ -172,3 +172,83 @@ Correct: repeat the release HAP parameters and require full payload identity.
 Wrong: execute Flutter restore or native smoke tests in a migrated checkout.
 Correct: edit source locally, publish through the approved gate and validate
 on hosted runners while retaining portable progress and small cloud evidence.
+
+## 8. Android Python toolchain staging
+
+### Scope / Trigger
+
+Apply to `app-android.yml`, `tool/ci/toolchain_package.py` and
+`android/toolchain/build.gradle.kts`. The current path produces runner-local
+diagnostic staging. It does not implement candidate, gate or promotion receipts.
+
+### Signatures
+
+Hosted helper commands use these inputs:
+
+```text
+toolchain_package.py stage --app-apk APK --stdlib DIR --capabilities JSON --stage DIR --version VERSION --version-code CODE
+toolchain_package.py prepare --stage DIR --capabilities JSON --driver-root DIR
+toolchain_package.py inspect --stage DIR --apk APK --app-apk SOURCE_APK --capabilities JSON --readelf TOOL --aapt2 TOOL --zipalign TOOL
+toolchain_package.py diagnostics --stage DIR --diagnostic-root DIR
+```
+
+Run with `python3 -B` on the hosted runner. Gradle `:toolchain:assembleRelease`
+requires `qfliToolchainStage` as an absolute existing module directory plus
+`qfliToolchainVersion`, `qfliToolchainVersionCode` and `qfliToolchainCompileSdk`.
+
+### Contracts
+
+- Build the ordinary app first. Extract `lib/<abi>/libqfli_py.so` from that
+  same-run APK for `arm64-v8a` and `x86_64`. Import those bytes through
+  `QFLI_PY_RUNTIME_LIBRARY`; never rebuild or strip the extracted runtime.
+- Strip only `libqfli_toolchain.so` and `libqfli_python.so` before `prepare`
+  computes inventories. Gradle keeps all staged `.so` bytes with
+  `keepDebugSymbols` and legacy JNI packaging. The final universal APK must
+  match all six native member sizes/hashes and each source-APK runtime byte.
+- Canonical `toolchain/capabilities.json` supplies both profiles and Android
+  metadata. The lease contains `capabilities.json` and `stdlib/`, with exactly
+  ten hash-verified modules and five declared metadata/license files. Keep
+  `assetsRoot/stdlib` and every `source.assetPath` aligned. Inventory final bytes.
+- The pure module ID is `com.azurekiln.qfli.pyflow.toolchain`, minimum API 29.
+  Require one direct application, boolean `hasCode=false` and
+  `extractNativeLibs=true`, no application class, components or permissions.
+  Parse aapt2 element ownership. Match each metadata name/value on one unique
+  application child; substring matches across different nodes are invalid.
+  Accept literal booleans or TYPE_INT_BOOLEAN `0x12`; integer/string zero is
+  not false, and a conflicting Raw boolean is invalid.
+- Keep the output diagnostic-only until reviewed green Core, Next reusable
+  gate, upload-wrapper and verifier revisions are pinned and same-run/attempt
+  candidate, gate and unchanged-member promotion are wired. Diagnostics set
+  `releaseEligible=false`, `publication=blocked` and write
+  `DIAGNOSTIC-SHA256SUMS`; these are not contract provenance or a release gate.
+
+### Validation & Error Matrix
+
+| Condition | Required result |
+| --- | --- |
+| Runtime differs from source APK, even with updated inventory | Reject |
+| Missing/extra/changed native or lease member | Reject before publication |
+| Wrong ELF machine, PIE/interpreter/dependency or 16 KiB alignment | Reject |
+| Wrong boolean type, metadata node, component or permission | Reject |
+| Missing green integration pins or promotion wiring | Retain diagnostic-only scope |
+
+### Good / Base / Bad Cases
+
+Good: inspect final APK bytes against post-strip driver inventories and the
+original app runtime. Base: stage one unsigned two-ABI APK for diagnostics.
+Bad: relabel diagnostic checksums as an accepted toolchain release.
+
+### Tests Required
+
+Hosted `tool/ci/*_test.py` discovery runs `toolchain_package_test.py` once on
+each check host. Cover raw runtime identity despite updated inventory, exact
+lease layout, member tampering, ELF constraints, typed/literal booleans,
+node-local metadata, forbidden components and diagnostic receipt separation.
+Real package inspection uses `llvm-readelf`, `aapt2` and `zipalign -c -P 16`.
+It does not establish Next-UID execution, signer-set equality or device behavior.
+
+### Wrong vs Correct
+
+Wrong: strip every staged library, hash the result and call it the app runtime.
+Correct: preserve extracted runtime bytes, finalize only the new PIE drivers,
+then compare the final APK with both inventory and source APK.

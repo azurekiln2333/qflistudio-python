@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""Hosted fixture tests for the Android Python toolchain package helper."""
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+import zipfile
+
+MODULE_PATH = Path(__file__).with_name("toolchain_package.py")
+SPEC = importlib.util.spec_from_file_location("toolchain_package", MODULE_PATH)
+if SPEC is None or SPEC.loader is None:
+    raise RuntimeError("cannot load toolchain package helper")
+package = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(package)
+
+
+class ToolchainPackageTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="qfli-toolchain-package-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = MODULE_PATH.resolve().parents[2]
+        self.capabilities = self.repo / "toolchain/capabilities.json"
+        self.stdlib = self.repo / "assets/python_stdlib"
+        self.stage_root = self.root / "stage"
+        self.app_apk = self.root / "app.apk"
+        self.driver_root = self.root / "drivers"
+        self.driver_root.mkdir()
+        for abi in package.ABIS:
+            driver_dir = self.driver_root / abi
+            driver_dir.mkdir()
+            for filename in package.DRIVERS:
+                (driver_dir / filename).write_bytes(f"driver:{abi}:{filename}".encode())
+        with zipfile.ZipFile(self.app_apk, "w") as archive:
+            for abi in package.ABIS:
+                archive.writestr(f"lib/{abi}/{package.RUNTIME}", f"runtime:{abi}".encode())
+        version, version_code = package.parse_version(self.repo)
+        package.stage(type("Args", (), {
+            "version": version,
+            "version_code": version_code,
+            "capabilities": self.capabilities,
+            "stdlib": self.stdlib,
+            "app_apk": self.app_apk,
+            "stage": self.stage_root,
+        })())
+        package.prepare(type("Args", (), {
+            "stage": self.stage_root,
+            "capabilities": self.capabilities,
+            "driver_root": self.driver_root,
+        })())
+        self.prepared = package.load_json(self.stage_root / "prepared.json")
+        self.apk = self.root / "toolchain.apk"
+        self.bad_elf = False
+        self.xmltree_transform = lambda report: report
+
+    def make_apk(self, path: Path, mutate=None) -> None:
+        module = self.stage_root / "module"
+        members = {
+            "AndroidManifest.xml": (module / "AndroidManifest.xml").read_bytes(),
+            "resources.arsc": b"fixture",
+        }
+        for source in sorted((module / "jniLibs").rglob("*.so")):
+            relative = source.relative_to(module / "jniLibs").as_posix()
+            members[f"lib/{relative}"] = source.read_bytes()
+        for source in sorted((module / "assets").rglob("*")):
+            if source.is_file():
+                relative = source.relative_to(module / "assets").as_posix()
+                members[f"assets/{relative}"] = source.read_bytes()
+        if mutate is not None:
+            mutate(members)
+        with zipfile.ZipFile(path, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+
+    def tool_output(self, argv: list[str], label: str) -> str:
+        if label == "llvm-readelf":
+            path = Path(argv[-1])
+            abi = path.parent.name
+            machine = "AArch64" if abi == "arm64-v8a" else "Advanced Micro Devices X86-64"
+            if self.bad_elf:
+                machine = "ARM"
+            kind = "pie" if path.name in package.DRIVERS else "shared"
+            report = (
+                "  Type: DYN (Shared object file)\n"
+                f"  Entry point address: {'0x1000' if kind == 'pie' else '0x0'}\n"
+                f"  Machine: {machine}\n"
+                "  LOAD 0x0 0x0 0x0 0x1000 0x1000 R E 0x4000\n"
+            )
+            if kind == "pie":
+                report += "  INTERP 0x200 0x200 0x200 0x1c 0x1c R 0x1\n"
+                report += "      [Requesting program interpreter: /system/bin/linker64]\n"
+                report += "  (NEEDED) Shared library: [libqfli_py.so]\n"
+                report += "  (FLAGS_1) Flags: PIE\n"
+            return report
+        if label == "aapt2 badging":
+            return ("package: name='com.azurekiln.qfli.pyflow.toolchain' "
+                    f"versionCode='{self.prepared['versionCode']}' "
+                    f"versionName='{self.prepared['version']}'\n")
+        if label == "aapt2 manifest":
+            return self.xmltree_transform(self.xmltree_fixture())
+        if label == "zipalign 16 KiB check":
+            return "Verification successful\n"
+        raise AssertionError(f"unexpected tool invocation: {label} {argv}")
+
+    def xmltree_fixture(self, escaped_strings: bool = False) -> str:
+        manifest = package.load_json(self.stage_root / "module/assets/qfli-toolchain/manifest.json")
+        values = {
+            "protocol": package.PROTOCOL,
+            "language": "python",
+            "version": self.prepared["version"],
+            "actions": json.dumps(manifest["actions"], separators=(",", ":")),
+            "commands": "{}",
+            "assetsVersion": manifest["assets"]["version"],
+            "manifest": "qfli-toolchain/manifest.json",
+        }
+        lines = [
+            "N: android=http://schemas.android.com/apk/res/android (line=1)",
+            "  E: manifest (line=1)",
+            f'    A: package="{package.APPLICATION_ID}" (Raw: "{package.APPLICATION_ID}")',
+            "    E: uses-sdk (line=2)",
+            "      A: android:minSdkVersion(0x0101020c)=(type 0x10)0x1d",
+            "    E: application (line=3)",
+            "      A: android:hasCode(0x0101000c)=(type 0x12)0x0",
+            "      A: android:extractNativeLibs(0x010104ea)=(type 0x12)0xffffffff",
+        ]
+        for index, (key, value) in enumerate(values.items(), start=4):
+            full = f"com.azurekiln.qfli.toolchain.{key}"
+            quoted = json.dumps(value, ensure_ascii=False) if escaped_strings else f'"{value}"'
+            lines += [
+                f"      E: meta-data (line={index})",
+                f'        A: android:name(0x01010003)="{full}" (Raw: "{full}")',
+                f"        A: android:value(0x01010024)={quoted} (Raw: {quoted})",
+            ]
+        return "\n".join(lines) + "\n"
+
+    def inspect_candidate(self) -> None:
+        args = type("Args", (), {
+            "apk": self.apk,
+            "app_apk": self.app_apk,
+            "stage": self.stage_root,
+            "capabilities": self.capabilities,
+            "readelf": "llvm-readelf-fixture",
+            "aapt2": "aapt2-fixture",
+            "zipalign": "zipalign-fixture",
+        })()
+        with mock.patch.object(package, "run_tool", side_effect=self.tool_output):
+            package.inspect(args)
+
+    def test_stage_prepare_inspect_accept_exact_runtime_and_module(self):
+        self.make_apk(self.apk)
+        self.inspect_candidate()
+        self.assertEqual(len(self.prepared["nativeFiles"]), 6)
+
+    def test_typed_and_literal_booleans_and_aapt2_string_printers(self):
+        self.make_apk(self.apk)
+        for transform in (
+            lambda report: report,
+            lambda report: report.replace("(type 0x12)0x0", "(type 0x12)0x00000000"),
+            lambda report: report.replace("(type 0x12)0x0", "false"),
+            lambda report: report.replace("(type 0x12)0x0", 'false (Raw: "false")'),
+            lambda report: report.replace("(type 0x12)0xffffffff", "(type 0x12)0x1"),
+            lambda _report: self.xmltree_fixture(escaped_strings=True),
+        ):
+            with self.subTest(transform=transform):
+                self.xmltree_transform = transform
+                self.inspect_candidate()
+
+    def test_hascode_requires_false_boolean_on_application(self):
+        self.make_apk(self.apk)
+        has_code = "      A: android:hasCode(0x0101000c)=(type 0x12)0x0\n"
+        for transform in (
+            lambda report: report.replace("(type 0x12)0x0", "(type 0x12)0xffffffff"),
+            lambda report: report.replace("(type 0x12)0x0", "(type 0x10)0x0"),
+            lambda report: report.replace("(type 0x12)0x0", '"false" (Raw: "false")'),
+            lambda report: report.replace("(type 0x12)0x0", '(type 0x12)0x0 (Raw: "true")'),
+            lambda report: report.replace(has_code, ""),
+            lambda report: report.replace(has_code, has_code + has_code),
+            lambda report: report.replace(has_code, "") + has_code.replace("      A:", "        A:"),
+        ):
+            with self.subTest(transform=transform):
+                self.xmltree_transform = transform
+                with self.assertRaises(package.PackageError):
+                    self.inspect_candidate()
+
+    def test_metadata_key_and_value_must_match_on_the_same_unique_node(self):
+        self.make_apk(self.apk)
+        prefix = "com.azurekiln.qfli.toolchain."
+        swapped = self.xmltree_fixture().replace(prefix + "protocol", prefix + "TEMP")
+        swapped = swapped.replace(prefix + "language", prefix + "protocol").replace(
+            prefix + "TEMP", prefix + "language")
+        for report in (
+            swapped,
+            self.xmltree_fixture().replace('"qfli-toolchain/1"', '"prefix-qfli-toolchain/1-suffix"'),
+            self.xmltree_fixture().replace('android:value(0x01010024)="python"',
+                                           'android:resource(0x01010025)="python"'),
+            self.xmltree_fixture() + (
+                "      E: meta-data (line=99)\n"
+                f'        A: android:name(0x01010003)="{prefix}protocol"\n'
+                '        A: android:value(0x01010024)="qfli-toolchain/1"\n'),
+            self.xmltree_fixture().replace('"python" (Raw: "python")', '"python" (Raw: "other")'),
+        ):
+            with self.subTest(report=report[-120:]):
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                with self.assertRaises(package.PackageError):
+                    self.inspect_candidate()
+
+    def test_manifest_rejects_components_permissions_wrong_extraction_and_code_class(self):
+        self.make_apk(self.apk)
+        reports = [
+            self.xmltree_fixture() + f"      E: {component} (line=99)\n"
+            for component in (
+                "activity", "activity-alias", "service", "receiver", "provider",
+                "instrumentation", "permission", "uses-permission", "uses-permission-sdk-23",
+            )
+        ]
+        reports += [
+            self.xmltree_fixture().replace("(type 0x12)0xffffffff", "(type 0x12)0x0"),
+            self.xmltree_fixture().replace("    E: application (line=3)\n", ""),
+            self.xmltree_fixture() + "    E: application (line=99)\n",
+            self.xmltree_fixture().replace("    E: application (line=3)\n",
+                '    E: application (line=3)\n      A: android:name(0x01010003)="CodeClass"\n'),
+        ]
+        for report in reports:
+            with self.subTest(report=report[-120:]):
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                with self.assertRaises(package.PackageError):
+                    self.inspect_candidate()
+
+    def test_apk_assets_follow_assetsroot_stdlib_and_reject_tampering(self):
+        self.make_apk(self.apk)
+        with zipfile.ZipFile(self.apk) as archive:
+            manifest = json.loads(archive.read("assets/qfli-toolchain/manifest.json"))
+            paths = [record["path"] for record in manifest["assets"]["files"]]
+            self.assertEqual(len(paths), 16)
+            self.assertIn("capabilities.json", paths)
+            self.assertTrue(all(path == "capabilities.json" or path.startswith("stdlib/") for path in paths))
+            for abi in package.ABIS:
+                self.assertEqual(archive.read(f"lib/{abi}/{package.RUNTIME}"), f"runtime:{abi}".encode())
+        member = "assets/qfli-toolchain/stdlib/copy.py"
+        for change in (
+            lambda members: members.pop(member),
+            lambda members: members.__setitem__(member, members[member] + b"# tampered\n"),
+            lambda members: members.update({"assets/qfli-toolchain/stdlib/extra.py": b"pass\n"}),
+            lambda members: members.__setitem__("assets/qfli-toolchain/capabilities.json", b"{}"),
+            lambda members: members.__setitem__("assets/qfli-toolchain/copy.py", members.pop(member)),
+            lambda members: members.__setitem__("classes.dex", b"code"),
+        ):
+            with self.subTest(change=change):
+                self.make_apk(self.apk, change)
+                with self.assertRaises(package.PackageError):
+                    self.inspect_candidate()
+
+    def test_runtime_source_identity_is_not_satisfied_by_inventory_hash_alone(self):
+        self.make_apk(self.apk)
+        with zipfile.ZipFile(self.app_apk, "w") as archive:
+            for abi in package.ABIS:
+                archive.writestr(f"lib/{abi}/{package.RUNTIME}", f"other-runtime:{abi}".encode())
+        with self.assertRaisesRegex(package.PackageError, "same-run app"):
+            self.inspect_candidate()
+
+    def test_diagnostics_are_checksums_not_contract_provenance_or_receipts(self):
+        self.make_apk(self.apk)
+        self.inspect_candidate()
+        diagnostic_root = self.root / "diagnostics"
+        (diagnostic_root / "packages").mkdir(parents=True)
+        apk = diagnostic_root / "packages" / (
+            f"qfli-toolchain-pyflow-{self.prepared['version']}-android-arm64-x64.apk")
+        shutil.copyfile(self.apk, apk)
+        package.diagnostics(type("Args", (), {
+            "stage": self.stage_root, "diagnostic_root": diagnostic_root,
+        })())
+        self.assertEqual({path.name for path in diagnostic_root.iterdir()}, {
+            "packages", "toolchain-diagnostics.json", "DIAGNOSTIC-SHA256SUMS",
+        })
+        report = package.load_json(diagnostic_root / "toolchain-diagnostics.json")
+        self.assertIs(report["releaseEligible"], False)
+        self.assertEqual(report["publication"], "blocked")
+        self.assertNotIn("contractSha", report)
+        self.assertNotIn("coreSha", report)
+        self.assertNotIn("nextSha", report)
+        self.assertEqual(report["stagedApk"]["sha256"], package.sha256_file(apk))
+        lines = (diagnostic_root / "DIAGNOSTIC-SHA256SUMS").read_bytes()
+        self.assertNotIn(b"\r", lines)
+        self.assertEqual(set(lines.decode("ascii").splitlines()), {
+            f"{package.sha256_file(path)}  {path.relative_to(diagnostic_root).as_posix()}"
+            for path in (apk, diagnostic_root / "toolchain-diagnostics.json")
+        })
+
+    def test_diagnostics_reject_old_provenance_or_extra_package(self):
+        self.make_apk(self.apk)
+        for extra in ("toolchain-provenance.json", "packages/extra.apk"):
+            diagnostic_root = self.root / ("diagnostics-" + Path(extra).name)
+            (diagnostic_root / "packages").mkdir(parents=True)
+            apk = diagnostic_root / "packages" / (
+                f"qfli-toolchain-pyflow-{self.prepared['version']}-android-arm64-x64.apk")
+            shutil.copyfile(self.apk, apk)
+            (diagnostic_root / extra).write_text("{}", encoding="utf-8")
+            with self.subTest(extra=extra):
+                with self.assertRaises(package.PackageError):
+                    package.diagnostics(type("Args", (), {
+                        "stage": self.stage_root, "diagnostic_root": diagnostic_root,
+                    })())
+                self.assertFalse((diagnostic_root / "toolchain-diagnostics.json").exists())
+
+    def test_capability_schema_rejects_unknown_revision_or_fields(self):
+        value = json.loads(self.capabilities.read_text(encoding="utf-8"))
+        for change in (
+            lambda item: item.update(schema=2),
+            lambda item: item.update(unexpected=True),
+            lambda item: item["platforms"]["android"]["actions"][0].update(action="format"),
+        ):
+            candidate = copy.deepcopy(value)
+            change(candidate)
+            path = self.root / "capabilities.json"
+            path.write_text(json.dumps(candidate), encoding="utf-8")
+            with self.subTest(candidate=candidate):
+                with self.assertRaises(package.PackageError):
+                    package.validate_capabilities(path)
+
+    def test_native_inventory_rejects_schema_duplicate_and_wrong_member(self):
+        records = copy.deepcopy(self.prepared["nativeFiles"])
+        malformed = copy.deepcopy(records)
+        malformed[0]["unknown"] = True
+        duplicate = copy.deepcopy(records)
+        duplicate.append(copy.deepcopy(duplicate[0]))
+        wrong_size = copy.deepcopy(records)
+        wrong_size[0]["size"] = True
+        wrong_member = copy.deepcopy(records)
+        wrong_member[0]["file"] = "libunexpected.so"
+        oversized = copy.deepcopy(records)
+        oversized[0]["size"] = 2147483649
+        for candidate in (malformed, duplicate, wrong_size, wrong_member, oversized, {"records": records}):
+            with self.subTest(candidate=str(candidate)[:100]):
+                with self.assertRaises(package.PackageError):
+                    package.validate_native_records(candidate)
+        self.assertEqual(len(package.validate_native_records(records)), 6)
+
+    def test_apk_rejects_missing_extra_and_hash_mismatched_native_members(self):
+        runtime_member = "lib/arm64-v8a/libqfli_py.so"
+        driver_member = "lib/x86_64/libqfli_python.so"
+
+        def missing(members):
+            del members[runtime_member]
+
+        self.make_apk(self.apk, missing)
+        with self.assertRaises(package.PackageError):
+            self.inspect_candidate()
+
+        self.make_apk(self.apk, lambda members: members.update({"lib/x86_64/libextra.so": b"extra"}))
+        with self.assertRaises(package.PackageError):
+            self.inspect_candidate()
+
+        self.make_apk(self.apk, lambda members: members.__setitem__(
+            driver_member, members[driver_member] + b"x"))
+        with self.assertRaises(package.PackageError):
+            self.inspect_candidate()
+
+    def test_elf_machine_pie_alignment_interpreter_flags_dependencies_and_textrel(self):
+        self.make_apk(self.apk)
+        self.bad_elf = True
+        with self.assertRaises(package.PackageError):
+            self.inspect_candidate()
+        self.bad_elf = False
+
+        original = self.tool_output
+
+        def reject_report(transform):
+            def output(argv, label):
+                report = original(argv, label)
+                if label == "llvm-readelf":
+                    report = transform(report, Path(argv[-1]))
+                return report
+
+            with mock.patch.object(package, "run_tool", side_effect=output):
+                with self.assertRaises(package.PackageError):
+                    package.inspect(type("Args", (), {
+                        "apk": self.apk, "app_apk": self.app_apk, "stage": self.stage_root,
+                        "capabilities": self.capabilities, "readelf": "readelf", "aapt2": "aapt2",
+                        "zipalign": "zipalign",
+                    })())
+
+        reject_report(lambda report, path: report.replace(
+            "  (FLAGS_1) Flags: PIE\n", "") if path.name in package.DRIVERS else report)
+        reject_report(lambda report, path: report.replace(
+            "  INTERP 0x200 0x200 0x200 0x1c 0x1c R 0x1\n", "")
+            if path.name in package.DRIVERS else report)
+        reject_report(lambda report, _path: report.replace(
+            "  LOAD 0x0 0x0 0x0 0x1000 0x1000 R E 0x4000\n",
+            "  LOAD 0x0 0x0 0x0 0x1000 0x1000 R E 0x1000\n"))
+        reject_report(lambda report, _path: report + "  (TEXTREL) 0x0\n")
+        reject_report(lambda report, path: report + "  (NEEDED) Shared library: [libunknown.so]\n"
+            if path.name in package.DRIVERS else report)
+        reject_report(lambda report, path: report.replace(
+            "/system/bin/linker64", "/other/linker64") if path.name in package.DRIVERS else report)
+        reject_report(lambda report, path: report.replace(
+            "  (NEEDED) Shared library: [libqfli_py.so]\n", "") if path.name in package.DRIVERS else report)
+        reject_report(lambda report, path: report + "  (FLAGS_1) Flags: PIE\n"
+            if path.name == package.RUNTIME else report)
+        reject_report(lambda report, path: report + "  INTERP 0x200 0x200 0x200 0x1c 0x1c R 0x1\n"
+            if path.name == package.RUNTIME else report)
+        reject_report(lambda report, path: report.replace(
+            "Entry point address: 0x1000", "Entry point address: 0x0")
+            if path.name in package.DRIVERS else report)
+
+    def test_json_loader_rejects_escaped_nested_nul(self):
+        path = self.root / "nul.json"
+        path.write_text('{"nested":[{"key":"bad\\u0000value"}]}', encoding="utf-8")
+        with self.assertRaises(package.PackageError):
+            package.load_json(path)
+        path.write_text('{"nested":{"bad\\u0000key":true}}', encoding="utf-8")
+        with self.assertRaises(package.PackageError):
+            package.load_json(path)
+
+    def test_recursive_nul_and_zip_member_control_bytes_are_rejected(self):
+        with self.assertRaises(package.PackageError):
+            package.canonical_json({"nested": ["bad\0value"]})
+        with self.assertRaises(package.PackageError):
+            package.zip_entries(type("Archive", (), {"infolist": lambda self: [
+                type("Info", (), {"filename": "assets/bad\x01name"})()
+            ]})())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

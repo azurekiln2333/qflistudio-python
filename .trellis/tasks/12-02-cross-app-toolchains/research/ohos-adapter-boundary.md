@@ -1,5 +1,21 @@
 # OHOS Python adapter boundary
 
+## Amendment 1 status
+
+The source findings below retain their original frozen-contract line references.
+For implementation, use Next amendment 1 at
+`a22773e89f6a04bfcb3006342c10da84fd1217cb`, design blob
+`777e94c40eb613f293701019f4b1f3fee5012310`. It fixes native Want boolean
+`stdinPresent`, exact generation/version/capability-digest scalars, authenticated
+busy admission and 900000 ms expiry-only output grants. Revision 1 has no grant
+renew/release request. Grant retention does not retain the runtime/package lease
+or delay stop confirmation. These rules supersede changed original references.
+
+Core confirmed on December 2, 2026 that S3 has no implementation branch, PR,
+reviewed source candidate, exported adapter API or green run. Keep the current
+Core pin and the empty OHOS capability profile until its implementation receipt
+is delivered. Neither the contract SHA nor Core's existing main is that receipt.
+
 ## Conclusion and evidence scope
 
 Python needs an **app-local runtime adapter to Core's delivered receiver**, not

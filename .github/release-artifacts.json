@@ -7,6 +7,12 @@
     "files": ["*.apk"],
     "applicationId": "com.azurekiln.qfli.pyflow"
   },
+  "androidToolchain": {
+    "workflow": "app-android.yml",
+    "artifact": "qfli-toolchain-pyflow-android",
+    "files": ["packages/qfli-toolchain-pyflow-*-android-arm64-x64.apk"],
+    "applicationId": "com.azurekiln.qfli.pyflow.toolchain"
+  },
   "ohos": {
     "workflow": "app-ohos.yml",
     "artifact": "app-ohos",

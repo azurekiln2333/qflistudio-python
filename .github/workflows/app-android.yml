@@ -7,6 +7,7 @@ on:
       - "assets/**"
       - "native/**"
       - "android/**"
+      - "toolchain/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".gitattributes"
@@ -20,6 +21,7 @@ on:
       - "assets/**"
       - "native/**"
       - "android/**"
+      - "toolchain/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".gitattributes"
@@ -54,6 +56,7 @@ jobs:
     env:
       NDK_VERSION: "27.0.12077973"
       CMAKE_VERSION: "3.22.1"
+      TOOLCHAIN_COMPILE_SDK: "35"
       APP_ID: com.azurekiln.qfli.pyflow
       APK_PATH: build/app/outputs/flutter-apk/app-release.apk
       SIGNING_STATE: "debug key (installable; not a store release key)"
@@ -83,7 +86,7 @@ jobs:
           echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
           bash tool/ci/run_logged.sh "sdkmanager" \
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
+            "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" "platforms;android-$TOOLCHAIN_COMPILE_SDK"
           # An installer-only NDK directory is not a usable NDK.
           if [ ! -f "$ANDROID_HOME/ndk/$NDK_VERSION/source.properties" ]; then
             echo "::error::NDK $NDK_VERSION has no source.properties after installation"
@@ -213,6 +216,101 @@ jobs:
           echo "apk_libqfli_py_elf=machine, dependencies and 16 KiB LOAD alignment checked for 3 ABIs" \
             >> "$RUNNER_TEMP/apk-inspection.txt"
 
+
+      - name: Stage exact application runtime and leased Python data
+        run: |
+          version="$(bash tool/ci/app_version.sh)"
+          version_code="$(sed -nE 's/^version:[[:space:]]*[0-9][^+[:space:]]*\+([0-9]+)[[:space:]]*$/\1/p' pubspec.yaml | sed -n '1p')"
+          if [ -z "$version_code" ]; then
+            echo "::error::pubspec.yaml version has no numeric Android version code"
+            exit 1
+          fi
+          stage="$RUNNER_TEMP/qfli-toolchain"
+          python3 -B tool/ci/toolchain_package.py stage \
+            --app-apk "$APK_PATH" \
+            --stdlib assets/python_stdlib \
+            --capabilities toolchain/capabilities.json \
+            --stage "$stage" \
+            --version "$version" \
+            --version-code "$version_code"
+          echo "QFLI_TOOLCHAIN_STAGE=$stage" >> "$GITHUB_ENV"
+          echo "QFLI_TOOLCHAIN_VERSION=$version" >> "$GITHUB_ENV"
+          echo "QFLI_TOOLCHAIN_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+
+      - name: Build and inspect diagnostic-only Python toolchain APK
+        run: |
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cmake="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake"
+          strip="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          readelf="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          if [ ! -x "$cmake" ] || [ ! -x "$strip" ] || [ ! -x "$readelf" ] || \
+            [ ! -x "$build_tools/aapt2" ] || [ ! -x "$build_tools/zipalign" ]; then
+            echo "::error::Pinned CMake, NDK strip/readelf and Android build tools are required"
+            exit 1
+          fi
+          for abi in arm64-v8a x86_64; do
+            runtime="$QFLI_TOOLCHAIN_STAGE/runtime/$abi/libqfli_py.so"
+            build="$QFLI_TOOLCHAIN_STAGE/native-build/$abi"
+            drivers="$QFLI_TOOLCHAIN_STAGE/drivers/$abi"
+            mkdir -p "$drivers"
+            bash tool/ci/run_logged.sh "toolchain CMake configure $abi" \
+              "$cmake" -S native/toolchain -B "$build" \
+              -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 \
+              -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DQFLI_PY_RUNTIME_LIBRARY="$runtime" \
+              -DQFLI_PY_BRIDGE_INCLUDE_DIR="$GITHUB_WORKSPACE/qfli_python/native/src"
+            bash tool/ci/run_logged.sh "toolchain CMake build $abi" \
+              "$cmake" --build "$build" --target qfli_toolchain qfli_python --parallel 2
+            # Finalize only the new executable wrappers. The extracted app
+            # runtime is already final and must never pass through strip again.
+            for driver in libqfli_toolchain.so libqfli_python.so; do
+              source="$build/$driver"
+              if [ ! -s "$source" ]; then
+                echo "::error::Native PIE target missing: $abi/$driver"
+                exit 1
+              fi
+              "$strip" --strip-unneeded "$source"
+              cp -- "$source" "$drivers/$driver"
+            done
+          done
+          python3 -B tool/ci/toolchain_package.py prepare \
+            --stage "$QFLI_TOOLCHAIN_STAGE" \
+            --capabilities toolchain/capabilities.json \
+            --driver-root "$QFLI_TOOLCHAIN_STAGE/drivers"
+          (
+            cd android
+            bash ./gradlew --no-daemon \
+              -PqfliToolchainStage="$QFLI_TOOLCHAIN_STAGE/module" \
+              -PqfliToolchainVersion="$QFLI_TOOLCHAIN_VERSION" \
+              -PqfliToolchainVersionCode="$QFLI_TOOLCHAIN_VERSION_CODE" \
+              -PqfliToolchainCompileSdk="$TOOLCHAIN_COMPILE_SDK" \
+              :toolchain:assembleRelease
+          )
+          apk_dir="build/toolchain/outputs/apk/release"
+          mapfile -t candidates < <(find "$apk_dir" -maxdepth 1 -type f -name '*.apk' -print | sort)
+          if [ "${#candidates[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one pure toolchain APK in $apk_dir; found ${#candidates[@]}"
+            printf '%s\n' "${candidates[@]}"
+            exit 1
+          fi
+          # Amendment 1 at a22773e89f6a04bfcb3006342c10da84fd1217cb
+          # requires real green Core/Next/upload-wrapper/verifier pins before
+          # candidate/gate/promotion receipts or any final selector upload.
+          # This runner staging is diagnostic only, not a release candidate.
+          diagnostics="$RUNNER_TEMP/qfli-toolchain-diagnostics"
+          mkdir -p "$diagnostics/packages"
+          package="$diagnostics/packages/qfli-toolchain-pyflow-$QFLI_TOOLCHAIN_VERSION-android-arm64-x64.apk"
+          cp -- "${candidates[0]}" "$package"
+          python3 -B tool/ci/toolchain_package.py inspect \
+            --stage "$QFLI_TOOLCHAIN_STAGE" --apk "$package" --app-apk "$APK_PATH" \
+            --capabilities toolchain/capabilities.json --readelf "$readelf" \
+            --aapt2 "$build_tools/aapt2" --zipalign "$build_tools/zipalign"
+          python3 -B tool/ci/toolchain_package.py diagnostics \
+            --stage "$QFLI_TOOLCHAIN_STAGE" --diagnostic-root "$diagnostics"
+
       - name: Stage Android artifact
         run: |
           version="$(bash tool/ci/app_version.sh)"
@@ -274,4 +372,6 @@ jobs:
             echo
             echo 'Retention: 14 days. This APK is not an AAB or a store release.'
             echo 'Validation: apksigner verification, package ID, per-ABI libraries and libqfli_py.so ELF checks. Device runtime was not tested.'
+            echo 'The Python toolchain APK and DIAGNOSTIC-SHA256SUMS remain runner diagnostic staging only. No contract provenance, candidate, gate, promotion or final toolchain artifact was emitted.'
+            echo 'Publication requires reviewed green Core, Next reusable gate, upload-wrapper and verifier pins, plus the mandated same-run/attempt two-app probes and promotion wiring.'
           } >> "$GITHUB_STEP_SUMMARY"
