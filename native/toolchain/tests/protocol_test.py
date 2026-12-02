@@ -4,6 +4,7 @@ import argparse
 import ast
 import copy
 import ctypes
+import errno
 import hashlib
 import json
 import os
@@ -487,6 +488,75 @@ class ProtocolTests(unittest.TestCase):
         request["projectRoot"] += "/."
         self.rejected(request)
         self.rejected(cwd=self.root)
+
+    def test_nonroot_search_only_ancestors_allow_run_compile_and_reject_links(self):
+        # Fail instead of silently passing under root/CAP_DAC_READ_SEARCH.
+        self.assertNotEqual(os.geteuid(), 0, "run this permission regression as a nonroot hosted user")
+        ancestor = self.root / "search-only"
+        ancestor.mkdir(mode=0o700)
+        self.addCleanup(ancestor.chmod, 0o700)  # Restore before TemporaryDirectory cleanup.
+        for field in ("project", "output", "session", "assets_root"):
+            original = getattr(self, field)
+            moved = ancestor / original.name
+            original.rename(moved)
+            setattr(self, field, moved)
+        self.modules = self.assets_root / "stdlib"
+        self.request_file = self.session / "request.json"
+        self.request.update(projectRoot=str(self.project), outputDir=str(self.output),
+                            assetsRoot=str(self.assets_root))
+        self.env["QFLI_PYFLOW_ASSETS_ROOT"] = str(self.assets_root)
+        self.source("import base64\nprint(base64.b64encode(b'traversed'))\n"
+                    "open('sentinel','w').close()\n", "nested/main.py")
+        self.request["entry"] = "nested/main.py"
+        entry_parent = self.project / "nested"
+        self.addCleanup(entry_parent.chmod, 0o700)
+        (self.project / "linked.py").symlink_to("nested/main.py")
+        (self.project / "linked-directory").symlink_to("nested", target_is_directory=True)
+        entry_parent.chmod(0o111)
+        ancestor.chmod(0o111)
+        for path in (ancestor, entry_parent):
+            self.assertEqual(path.stat().st_uid, os.geteuid())
+            self.assertEqual(path.stat().st_mode & 0o7777, 0o111)
+            try:
+                readable = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+            except OSError as error:
+                self.assertEqual(error.errno, errno.EACCES,
+                                 "the fixture must expose the old O_RDONLY traversal failure")
+            else:
+                os.close(readable)
+                self.fail("O_RDONLY unexpectedly bypassed search-only permissions")
+        for path in (self.session, self.output):
+            self.assertEqual(path.stat().st_uid, os.geteuid())
+            self.assertEqual(path.stat().st_mode & 0o7777, 0o700)
+        process, frames = self.invoke(stdin=b"")
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.text(frames), "b'dHJhdmVyc2Vk'\n")
+        self.assertEqual(self.text(frames, "stderr"), "")
+        self.assertTrue((self.project / "sentinel").is_file())
+        (self.project / "sentinel").unlink()
+        self.request["action"] = "compile"
+        process, frames = self.invoke(stdin=b"")
+        self.assertEqual(process.returncode, 0)
+        self.assertFalse((self.project / "sentinel").exists())
+        self.assertEqual(self.text(frames), "")
+        self.assertEqual(sum(frame["event"] == "artifact" for frame in frames), 1)
+        # frames() also verifies the actual output size, SHA-256 and full .mpy header.
+        (self.output / "program.mpy").unlink()
+        cli = subprocess.run([str(CONFIG.cli), "nested/main.py"], input=b"", cwd=self.project,
+                             env=self.env, capture_output=True, timeout=10, check=False)
+        self.assertEqual(cli.returncode, 0)
+        self.assertEqual(cli.stdout, b"b'dHJhdmVyc2Vk'\n")
+        self.assertEqual(cli.stderr, b"")
+        self.assertTrue((self.project / "sentinel").is_file())
+        (self.project / "sentinel").unlink()
+        self.request["action"] = "run"
+        for entry in ("linked.py", "linked-directory/main.py"):
+            with self.subTest(entry=entry):
+                self.request["entry"] = entry
+                frames = self.rejected(stdin=b"")
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertFalse(list(self.output.iterdir()))
 
     def test_action_assets_root_is_request_selected_not_inherited_environment(self):
         (self.modules / "lease_probe.py").write_text("VALUE='request-lease'\n", encoding="utf-8")

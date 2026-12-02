@@ -323,6 +323,13 @@ window. Task evidence must identify the actual source and artifact tested.
 - For Unicode argv transport, print the individual string and assert its exact
   UTF-8 value. MicroPython list/string repr escapes non-ASCII code points; list
   repr checks cover structure and argument positions, not raw text rendering.
+- Traverse absolute and relative directory components with
+  `O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`. Android private paths have ancestors
+  that permit search without directory reads. Keep regular-file I/O flags and
+  final ownership/mode checks separate from directory traversal. The hosted
+  regression must run as nonroot, prove `O_RDONLY` fails with `EACCES` on `0111`
+  ancestors, then exercise real run, compile and CLI plus link rejection.
+  Restore fixture permissions before cleanup. A root-only pass is not evidence.
 - Keep JNI result/native classes and constructor with `@Keep`; verify an
   installed release APK after shrinking. Supply the self-check class for all
   three Android variants; only debug executes it.

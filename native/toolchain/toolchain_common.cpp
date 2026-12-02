@@ -125,7 +125,9 @@ std::string canonical_directory(const std::string& path) {
 }
 Fd open_directory(const std::string& path) {
     if(path.empty() || path[0]!='/') throw Failure("bad_request","Expected an absolute directory");
-    Fd directory(open("/",O_RDONLY|O_DIRECTORY|O_CLOEXEC));
+    // Android app-private paths have search-only ancestors. Directory handles
+    // are used for traversal/fstat, not listing; regular files still open for I/O.
+    Fd directory(open("/",O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
     if(directory.get()<0) throw Failure("bad_request","Cannot open root directory");
     if(path=="/") return directory;
     std::size_t begin=1;
@@ -134,8 +136,8 @@ Fd open_directory(const std::string& path) {
         const auto component=path.substr(begin,end==std::string::npos?end:end-begin);
         if(component.empty() || component=="." || component=="..")
             throw Failure("bad_request","Noncanonical directory component");
-        Fd next(openat(directory.get(),component.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
-        if(next.get()<0) throw Failure("bad_request","Directory path follows a link or is unreadable");
+        Fd next(openat(directory.get(),component.c_str(),O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
+        if(next.get()<0) throw Failure("bad_request","Directory path follows a link or is inaccessible");
         directory=std::move(next);
         if(end==std::string::npos) break;
         begin=end+1;
@@ -157,7 +159,7 @@ Fd open_relative_file(int directory,const std::string& relative,int flags) {
                 throw Failure("bad_request","Entry must be a no-follow regular file");
             return file;
         }
-        Fd next(openat(parent.get(),part.c_str(),O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
+        Fd next(openat(parent.get(),part.c_str(),O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC));
         if(next.get()<0) throw Failure("bad_request","Entry directory must not follow links");
         parent=std::move(next);begin=end+1;
     }
