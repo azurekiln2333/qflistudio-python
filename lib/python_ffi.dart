@@ -163,19 +163,22 @@ class PythonFfiBackend {
       );
     }
     var finished = false;
+    // Return the handle first so same-turn cancellation precedes worker dispatch.
     final future =
-        _startWorker(
-          _NativeRequest(
-            libraryPath,
-            source,
-            stdin,
-            heapKb,
-            projectPath,
-            entryFile,
-            compileOnly,
-            token.address,
-            artifactOutput,
-            bytecodeFile,
+        Future<Map<String, Object?>>.microtask(
+          () => _startWorker(
+            _NativeRequest(
+              libraryPath,
+              source,
+              stdin,
+              heapKb,
+              projectPath,
+              entryFile,
+              compileOnly,
+              token.address,
+              artifactOutput,
+              bytecodeFile,
+            ),
           ),
         ).whenComplete(() {
           finished = true;
