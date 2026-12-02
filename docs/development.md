@@ -1,8 +1,30 @@
-# QFLIPyFlow (qfli_python)
+# QFLIPyFlow development
 
-[Simplified Chinese](README.md) | [Traditional Chinese](README.zh-TW.md) | [English](README.en.md)
+[User guide](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md)
 
-QFLIPyFlow is a Python IDE for phones and desktops. The app runs Python code with an embedded MicroPython engine. The app is fully offline. The engine is not CPython. The app does not provide pip.
+This document preserves the developer material moved from the former README.
+Commands use repository-root paths and run only on GitHub-hosted runners.
+Historical results below retain their original dates and coverage.
+
+## Current contracts and evidence
+
+- [Hosted app delivery](../.trellis/spec/backend/app-ci.md) owns dependency pins,
+  package inspection, signing state and exact-revision acceptance.
+- [Native delivery](../.trellis/spec/backend/native-ci.md) owns native archives
+  and the same-run OHOS handoff.
+- [Offline packages](../.trellis/spec/backend/python-offline-packages.md) owns
+  asset digests and transactional package installation.
+- [Portable workspace](../.trellis/spec/guides/portable-workspace.md) owns
+  source preservation and cloud-only execution.
+- [Migration record](../.trellis/tasks/11-26-github-workspace-migration/prd.md)
+  and [product rollout](../.trellis/tasks/12-02-product-rollout/prd.md) contain
+  task scope. Their recorded revisions distinguish historical and current work.
+- [CI helper guide](../tool/ci/README.md) describes workflow use and artifacts.
+
+The older translated developer text remains available in Git history at
+`1bb9201`: `README.md`, `README.en.md` and `README.zh-TW.md`. The English material
+below preserves the common developer information in its original language.
+Current source contracts above supersede old pending-validation statements.
 
 This repository is a standalone Git repository. Its canonical sibling checkout is `qflistudio-core`. The Dart package/import name stays `qfli_studio_core`.
 
@@ -14,7 +36,10 @@ checkout-parent/
 
 The app dependency uses `../qflistudio-core`. The app declares both shared-core vendor overrides at the root: `../qflistudio-core/vendor/re_editor` and `../qflistudio-core/vendor/xterm`. Core terminal widgets import xterm and call its patched `Terminal.eraseScrollbackOnly()` API. Keep both tracked vendor directories; dependency-level overrides do not replace these app-level declarations.
 
-Hosted workflows default to published core commit `476a30acee21dc486ee2849dd8064a7be665e4d5`. A manual `core_ref` must be a full lowercase 40-character immutable commit SHA. Setup verifies the checked-out commit against that SHA. This is not the final core migration commit. The app lockfile retains existing compatible versions and adds dependency metadata from that commit's lockfile, including pinned `qfli_git`. Hosted restoration retains `pubspec-lock.diff` and `resolved-pubspec.lock` in diagnostic evidence. Lockfile drift produces a warning; it still requires review. Python compatibility remains pending hosted validation; a matching path or core-only green run does not prove it.
+Hosted workflows pin core commit `476a30acee21dc486ee2849dd8064a7be665e4d5`.
+Use the hosted app delivery contract above for immutable input and lockfile
+checks. That pin predates the final core migration revision. A later core bump
+requires its own compatibility review.
 
 Dependency restoration, builds, analyzers and tests run only on GitHub-hosted runners. Do not run them locally. Build and test commands below are runner references, not permission for local execution.
 
@@ -40,7 +65,7 @@ Dart → MethodChannel('qfli_py/native') → Kotlin/JNI or ArkTS/NAPI → libqfl
 
 Windows, Linux, iOS and macOS use a local FFI plugin. These platforms share the same C engine.
 
-## Platforms and verification status
+## Historical platform verification
 
 | Platform | Transport | Source | Verified |
 | --- | --- | --- | --- |
@@ -50,7 +75,9 @@ Windows, Linux, iOS and macOS use a local FFI plugin. These platforms share the 
 | Linux | FFI | Implemented | Historical C ABI verification |
 | iOS and macOS | FFI | Implemented | Not verified |
 
-The historical checks in the table come from earlier builds. The current-source final suite has not been re-run.
+This table preserves pre-migration runtime evidence. It is not the status of
+the current packaging workflows. Read the current task's exact-SHA run results
+for hosted build and test status.
 
 Android and HarmonyOS share the VM, project imports, file I/O and the compile-only syntax checker.
 
@@ -64,9 +91,10 @@ iOS and macOS: No Apple host or Xcode is available here. Source integration, pod
 
 ### Hosted CI evidence
 
-The `App hosted checks` definition sets all three real-VM library overrides to the library compiled in each Linux/Windows job. It also checks out the pinned MicroPython submodule for source-overlay checks. These definitions are not passing-run evidence.
-
-Package workflows retain small `app-<platform>-evidence` artifacts. After successful staging, they contain `checksums.json`, `BUILD_INFO.txt` and `SHA256SUMS`. A separate `job-status.txt` records the app/core commits, run ID, attempt and package-step status when its recording step runs. The final per-platform GitHub job conclusion is authoritative, including later upload failures or cancellation. Package inspection does not establish device, GUI, signing or store acceptance. Detailed workflow contracts are in `tool/ci/README.md`.
+Read the [hosted delivery contract](../.trellis/spec/backend/app-ci.md) for
+fresh-library tests, evidence files and signing limits. Artifacts stay on
+GitHub. Device, GUI and distribution-signing acceptance are separate from
+package and host-test results.
 
 ## Offline policy
 
@@ -104,7 +132,11 @@ The source provides `PythonDebugger`. It uses real MicroPython sessions. It supp
 
 Device acceptance for debugging is not complete.
 
-## Build
+## Historical runner command reference
+
+These commands preserve the former README's developer instructions. Current
+workflow recipes and unsigned package names are in the hosted delivery contract.
+Device commands record historical procedures and require a separate device task.
 
 Android:
 
@@ -188,13 +220,13 @@ hdc shell hilog -z 5000 -T QfliPyNative
 
 ## More documentation
 
-- `native/README.md`: native backend details and maintenance notes.
-- `native/PLATFORMS.md`: platform builds and measured evidence.
-- `native/lifecycle.md`: cancellation, bytecode and ownership.
-- `.trellis/spec/`: coding contracts and verification guidance.
+- [Native backend](../native/README.md): backend details and maintenance notes.
+- [Native platforms](../native/PLATFORMS.md): builds and measured evidence.
+- [Native lifecycle](../native/lifecycle.md): cancellation, bytecode and ownership.
+- [Backend specs](../.trellis/spec/backend/index.md): executable contracts.
 
 ## License
 
 This project uses GNU GPLv3, except for components with their own licenses.
-See [LICENSE](LICENSE) for the full terms.
+See [LICENSE](../LICENSE) for the full terms.
 Independently licensed components retain their licenses and copyright notices.

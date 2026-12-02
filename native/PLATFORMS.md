@@ -35,7 +35,8 @@ including filesystem effects and resource cleanup. This establishes the Linux
 C ABI and VM; a full Linux Flutter GUI has not been built or run.
 
 The Android regression build and final Flutter result are recorded in the task
-implementation notes. Prior Android packaged runtime evidence is in README.md;
+implementation notes. Prior Android packaged runtime evidence is in
+[the developer notes](../docs/development.md);
 do not count a new APK build alone as a fresh installed-runtime pass.
 
 No Apple host/Xcode or Visual Studio C++ installation is available. Apple
