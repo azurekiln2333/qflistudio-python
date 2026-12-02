@@ -51,12 +51,32 @@ members and sixteen leased data members, and compares the packaged bytes.
 Inspection covers ELF machine/PIE/dependencies/alignment, exact APK members,
 canonical capabilities and typed, node-local Android manifest metadata.
 
-Root and an independent source reviewer found no component blocker. New helper
-fixtures run through existing Linux/Windows discovery; real Android packaging
-and inspection still need hosted execution of this component. The output stays
-on runner diagnostic staging. It has no contract provenance, candidate/gate/
-promotion receipt or final toolchain artifact upload while the external pins
-are missing. Source inspection is not Android execution evidence.
+Root and an independent source reviewer found no component blocker before
+commit `2a8f30ec02c952d79d4881b9cf65bd049f760e55`. Hosted checks run
+`46914391031` then passed all three jobs: both hosts ran 61 helper tests,
+including the fifteen new packaging cases. Linux again passed 83 runtime
+assertions and 25 protocol cases. Flutter reported Windows 265 passed and
+Linux 254 passed with eleven skips.
+
+App Android run `46914390970`, job `143578222110`, built both PIE executables
+for both ABIs and completed `:toolchain:assembleRelease`. The final inspector
+rejected `classes.dex` in the pure extension APK. This is a real package
+failure after successful compilation, not a native compiler failure. Keep the
+no-DEX guard while correcting the module's generated-code configuration.
+The bounded follow-up disables generated BuildConfig/resource values and
+enables standard release R8 shrinking. AGP's generated R jar is an independent
+class input; javac reporting no source does not prove the absence of bytecode.
+The actual no-DEX package result still requires a new hosted run.
+
+Commit `e119292` changes the three directory-only opens to search-only `O_PATH`
+descriptors, preserving no-follow, final permissions and regular-file checks.
+The added hosted nonroot regression independently proves `O_RDONLY` fails with
+`EACCES` on two `0111` directories before checking run, compile, CLI and link
+rejection. Independent source review passed; new hosted evidence is pending.
+
+The output stays on runner diagnostic staging. It has no contract provenance,
+candidate/gate/promotion receipt or final toolchain artifact upload while the
+external pins are missing. Host component tests do not prove Android execution.
 
 ## External integration gates
 

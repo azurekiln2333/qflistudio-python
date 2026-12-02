@@ -210,6 +210,10 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
   ten hash-verified modules and five declared metadata/license files. Keep
   `assetsRoot/stdlib` and every `source.assetPath` aligned. Inventory final bytes.
 - The pure module ID is `com.azurekiln.qfli.pyflow.toolchain`, minimum API 29.
+  Disable generated BuildConfig and resource values, and enable release R8
+  shrinking to remove unused generated resource classes. Javac `NO-SOURCE`
+  does not exclude AGP's generated R bytecode from the DEX inputs. Keep the
+  final APK no-DEX assertion; never delete DEX entries after packaging.
   Require one direct application, boolean `hasCode=false` and
   `extractNativeLibs=true`, no application class, components or permissions.
   Parse aapt2 element ownership. Match each metadata name/value on one unique

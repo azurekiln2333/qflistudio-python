@@ -34,6 +34,11 @@ android {
     namespace = "com.azurekiln.qfli.pyflow.toolchain"
     compileSdk = toolchainCompileSdk
 
+    buildFeatures {
+        buildConfig = false
+        resValues = false
+    }
+
     defaultConfig {
         applicationId = "com.azurekiln.qfli.pyflow.toolchain"
         minSdk = 29
@@ -62,7 +67,9 @@ android {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // AGP 8.11 application resource linking still generates R.class.
+            // Remove unused generated classes before packaging, not DEX afterward.
+            isMinifyEnabled = true
         }
     }
 }
