@@ -10,8 +10,12 @@ isolated worktree and must preserve each other's changes.
 2. Build real PIE action/CLI adapters against the app's final runtime bytes.
    Cover strict JSON/UTF-8, duplicate keys, request paths/ownership, output framing,
    lease identity, finite stdin, limits, nonzero exits and bytecode rerun.
+   Apply amendment 1: required boolean stdinPresent, canonical 32-hex sessionId,
+   explicit empty-input cases and preaccept versus correlated error coverage.
 3. Add pure universal Android packaging, exact producer/provenance, inventory and
-   package inspection; upload only after runtime and package checks pass.
+   package inspection. Follow the frozen candidate/gate/promotion record schema.
+   Bind direct same-run/attempt outputs and promote unchanged original bytes
+   only after the actual pinned Next gate passes. Keep absent pins explicit.
 4. Pin Core's delivered green implementation, integrate its shared OHOS receiver
    and Python adapter, and compare generated shared source/capability bytes.
 5. Coordinate Next-UID two-APK hosted validation and central signer equality.

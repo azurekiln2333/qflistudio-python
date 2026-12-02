@@ -1,8 +1,9 @@
 # Python adapter design
 
-The Next revision-1 contract is frozen at
-`8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c`. Its design blob is
-`b7383a70080e4b1b68de7a11bd3cecfbb5801691`. This document selects local
+The Next revision-1 amendment-1 contract is frozen at
+`a22773e89f6a04bfcb3006342c10da84fd1217cb`. Its design blob is
+`777e94c40eb613f293701019f4b1f3fee5012310`. The original freeze
+`8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c` remains historical. This document selects local
 implementation boundaries; it does not amend wire fields or shared schemas.
 
 ## Behavior gap and ownership
@@ -63,11 +64,19 @@ metadata/assets; verify final APK member size/hash against embedded inventory.
 The pure toolchain module uses AGP only, hasCode=false, no app components or
 permissions, legacy JNI packaging and one universal two-ABI output.
 
-The producer remains app-android.yml and emits
+The producer remains app-android.yml and promotes
 qfli-toolchain-pyflow-android with
 packages/qfli-toolchain-pyflow-<version>-android-arm64-x64.apk. Canonical capabilities
 are the sole source for platform profiles and metadata. Both resources match.
 All inventories/provenance are generated and checked on hosted runners.
+Amendment 1 adopts the closed release record shapes from release commit
+21805d9fdb77d5c4eabfe4e928a6cbb41c768399. The final four-field selector stays
+unchanged. Candidate, reusable Next gate and promotion run in the same producer
+run and attempt. Candidate and final contain the same three original members;
+gate/promotion receipts bind later upload identities without a hash cycle.
+Direct job outputs bind artifact IDs, archive/subject hashes, writer jobs and
+attempts. Real green Core, Next, upload-wrapper and verifier pins are required
+before publication; synthetic examples never supply implementation identities.
 
 The hosted staging root is RUNNER_TEMP/qfli-toolchain. Extracted app runtimes go
 under runtime/<abi>, native/toolchain builds under native-build/<abi>, and final
@@ -96,13 +105,25 @@ and digest syntax, then echoes the complete lease. No extra trusted environment
 key or circular self-embedded manifest digest is introduced. Next has explicitly
 accepted QFLI_PYFLOW_ASSETS_ROOT as an owner adapter variable equal to verified
 assetsRoot; the trailing stdlib import root remains within the same inventoried
-lease. Its immutable amendment receipt is pending. Read the frozen contract with
-git show at the recorded SHA while its checkout contains amendment edits.
+lease. Amendment 1 fixes the module layout as assetsRoot/stdlib. Read contract
+files through git show at the recorded immutable SHA.
 
-The Next-owned reusable Android gate API and immutable green workflow revision
-are still pending, as is the green Core receiver revision. Candidate identity,
-same-run/attempt receipt and unchanged final-upload wiring must follow their
-delivered contracts. Host tests or package inspection do not satisfy Next-UID,
+Android sessionId is exactly 32 lowercase hex characters from 16 CSPRNG bytes.
+stdinPresent is a required JSON boolean, independent of byte length. False
+requires zero request bytes; true permits explicitly empty input. Python run
+uses request-only input; compile/analyze use none. Keep protocol/session/closed
+lease trust separate from subsequent semantic validation. An untrusted request
+gets empty stdout, one fixed bounded stderr diagnostic and exit 2. A trusted
+envelope gets accepted with the exact lease, then a correlated semantic error
+before any operation side effect.
+
+The Next-owned reusable Android gate interface is specified in amendment 1;
+its immutable green implementation is pending, as is the Core receiver revision.
+Candidate identity, same-run/attempt receipt and unchanged final-upload wiring
+must follow that contract and the later green implementation receipt.
+OHOS uses authenticated native Want scalars, exact generation/version/digest,
+busy admission and expiry-only 15-minute grants under the shared receiver.
+Host tests or package inspection do not satisfy Next-UID,
 signer-set or actual 16 KiB emulator execution acceptance.
 
 ## File boundaries
