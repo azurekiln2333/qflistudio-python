@@ -136,6 +136,15 @@ validates this directory within its pinned inventoried lease. VM reset removes
 the leased path between invocations. This interface grants neither sandboxing
 nor package installation. The caller retains the cancel token until return.
 
+The action driver selects the canonical no-follow `assetsRoot/stdlib` from its
+request; inherited `QFLI_PYFLOW_ASSETS_ROOT` neither overrides nor gates it.
+Only the ordinary CLI selects its lease root through that required variable.
+Keep these selection paths separate while sharing layout validation. Android
+requests require a JSON boolean `stdinPresent`; false requires zero pipe bytes.
+Python run uses request-only input, so neither false nor explicitly empty true
+falls back to project `input.txt`. Analyze/compile accept empty pipes with either
+boolean and reject nonempty bytes before creating artifacts or starting the VM.
+
 `input()`, `sys.stdin` and `sys.stdin.buffer` share the finite HAL cursor.
 `input()` returns `CHAR_CTRL_D` on exhausted input so upstream raises EOFError;
 stream reads return zero bytes at EOF. `src/qfli_py_stdio.c` replaces the
@@ -311,6 +320,9 @@ window. Task evidence must identify the actual source and artifact tested.
   inherited session/group identity, pipe EOF and worker reaping, then restores
   subreaper state. This is component evidence; it does not satisfy the separate
   Next-UID foreign-directory, signer-set, API 29 or actual 16 KiB device gates.
+- For Unicode argv transport, print the individual string and assert its exact
+  UTF-8 value. MicroPython list/string repr escapes non-ASCII code points; list
+  repr checks cover structure and argument positions, not raw text rendering.
 - Keep JNI result/native classes and constructor with `@Keep`; verify an
   installed release APK after shrinking. Supply the self-check class for all
   three Android variants; only debug executes it.

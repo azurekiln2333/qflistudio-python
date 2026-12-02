@@ -168,8 +168,6 @@ void require_private_directory(int fd) {
        (st.st_mode&07777)!=0700) throw Failure("bad_request","Session directory requires caller ownership and mode 0700");
 }
 std::string leased_assets(const std::string& requested) {
-    const char* env=std::getenv("QFLI_PYFLOW_ASSETS_ROOT");
-    if(!env || requested!=env) throw Failure("bad_request","Leased assets root does not match QFLI_PYFLOW_ASSETS_ROOT");
     const auto root=canonical_directory(requested);
     (void)leased_modules(root);
     return root;
@@ -230,8 +228,11 @@ Request validate_envelope(const Json& json) {
 }
 Request validate_request(const Json& json) {
     keys(json,{"protocol","sessionId","action","language","projectRoot","entry","outputDir",
-        "assetsRoot","timeoutMs","argv","lease"},{"options"});
+        "assetsRoot","timeoutMs","stdinPresent","argv","lease"},{"options"});
     Request r=validate_envelope(json);
+    const auto& stdin_present=json.at("stdinPresent");
+    if(stdin_present.kind!=Json::Kind::boolean) throw JsonError("stdinPresent must be a boolean");
+    r.stdin_present=stdin_present.boolean;
     r.action=text(json.at("action"));
     if(r.action!="run" && r.action!="analyze" && r.action!="compile")
         throw Failure("unsupported_action","Python supports run, analyze and compile only");

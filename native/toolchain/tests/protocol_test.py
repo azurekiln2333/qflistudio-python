@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real-runtime driver/CLI regressions. Execute only on GitHub-hosted runners."""
 import argparse
+import ast
 import copy
 import ctypes
 import hashlib
@@ -8,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import secrets
 import select
 import shutil
 import signal
@@ -19,7 +21,6 @@ import unittest
 
 CONFIG = None
 SHA = "0123456789abcdef" * 4
-SESSION = "0123456789abcdef" * 2
 # The pinned pointer-width mp_int_t/default object representation A has 63 bits
 # on both packaged 64-bit ABIs. persistentcode.c saves zero feature/native bits.
 MPY_HEADER = b"M\x06\x00\x3f"
@@ -62,11 +63,11 @@ class ProtocolTests(unittest.TestCase):
             "manifestSha256": SHA,
         }
         self.request = {
-            "protocol": "qfli-toolchain/1", "sessionId": SESSION,
+            "protocol": "qfli-toolchain/1", "sessionId": secrets.token_hex(16),
             "action": "run", "language": "python", "projectRoot": str(self.project),
             "entry": "main.py", "outputDir": str(self.output),
             "assetsRoot": str(self.assets_root), "timeoutMs": 10000,
-            "argv": [], "lease": self.lease,
+            "stdinPresent": True, "argv": [], "lease": self.lease,
         }
         self.source("print(42)\n")
 
@@ -77,6 +78,8 @@ class ProtocolTests(unittest.TestCase):
         return path
 
     def save_request(self, request=None, raw=None):
+        if request is None and raw is None:
+            self.request["sessionId"] = secrets.token_hex(16)
         data = raw if raw is not None else json.dumps(
             self.request if request is None else request,
             ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -100,7 +103,8 @@ class ProtocolTests(unittest.TestCase):
             self.assertTrue(line.endswith(b"\n"))
             value = json.loads(line.decode("utf-8", "strict"), object_pairs_hook=closed_object)
             self.assertEqual(value["protocol"], "qfli-toolchain/1")
-            self.assertEqual(value["sessionId"], SESSION)
+            self.assertEqual(value["sessionId"], self.request["sessionId"])
+            self.assertRegex(value["sessionId"], r"\A[0-9a-f]{32}\Z")
             self.assertEqual(value["seq"], number)
             event = value["event"]
             fields = {"protocol", "sessionId", "seq", "event"}
@@ -174,13 +178,20 @@ class ProtocolTests(unittest.TestCase):
         return frames
 
     def test_run_streams_argv_raw_stdin_eof(self):
-        self.source("import sys\nprint(sys.argv)\n"
+        self.source("import sys\nprint(sys.argv)\nprint(sys.argv[1])\n"
                     "data=sys.stdin.buffer.read()\nsys.stdout.buffer.write(data)\n"
                     "print(sys.stdin.buffer.read())\nsys.stderr.write('ERR\\n')\n")
         self.request["argv"] = ["参数😀", "", "--not-a-driver-flag"]
         process, frames = self.invoke(stdin=b"A\0B\r\n")
         self.assertEqual(process.returncode, 0)
-        self.assertIn("参数😀", self.text(frames))
+        lines = self.text(frames).split("\n")
+        argv = ast.literal_eval(lines[0])
+        self.assertIsInstance(argv, list)
+        self.assertEqual(len(argv), 4)
+        self.assertEqual(argv[0], str(self.project / "main.py"))
+        self.assertEqual(argv[2:], ["", "--not-a-driver-flag"])
+        # MicroPython repr can escape UTF-8 bytes; direct str output is exact.
+        self.assertEqual(lines[1], "参数😀")
         self.assertIn("--not-a-driver-flag", self.text(frames))
         self.assertIn("A\0B\r\n", self.text(frames))
         self.assertIn("b''", self.text(frames))
@@ -277,6 +288,72 @@ class ProtocolTests(unittest.TestCase):
                 self.assertFalse(list(self.output.iterdir()))
                 self.assertFalse((self.project / "sentinel").exists())
 
+    def test_request_only_explicit_empty_and_absent_input_never_read_project_input(self):
+        self.source("import sys\nprint(sys.stdin.buffer.read())\n"
+                    "print(sys.stdin.buffer.read())\nopen('sentinel','w').close()\n")
+        self.source(b"project-fallback-must-not-be-read", "input.txt")
+        for present in (False, True):
+            with self.subTest(stdinPresent=present):
+                self.request["stdinPresent"] = present
+                process, frames = self.invoke(stdin=b"")
+                self.assertEqual(process.returncode, 0)
+                self.assertEqual(self.text(frames), "b''\nb''\n")
+                self.assertEqual(self.text(frames, "stderr"), "")
+                self.assertTrue((self.project / "sentinel").is_file())
+                (self.project / "sentinel").unlink()
+                self.assertFalse(list(self.output.iterdir()))
+        self.assertEqual((self.project / "input.txt").read_bytes(),
+                         b"project-fallback-must-not-be-read")
+
+    def test_stdin_present_missing_or_nonboolean_is_correlated_without_side_effects(self):
+        self.source("open('sentinel','w').close()\n")
+        missing = object()
+        for action in ("run", "analyze", "compile"):
+            for value in (missing, None, 0, 1, "", "true", "false", [], {}):
+                with self.subTest(action=action, value=repr(value)):
+                    request = copy.deepcopy(self.request)
+                    request["action"] = action
+                    if value is missing:
+                        del request["stdinPresent"]
+                    else:
+                        request["stdinPresent"] = value
+                    frames = self.rejected(request)
+                    self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                    self.assertEqual(frames[-1]["code"], "bad_request")
+                    self.assertFalse(list(self.output.iterdir()))
+
+    def test_stdin_present_false_with_bytes_rejects_before_vm_or_artifact(self):
+        self.source("open('sentinel','w').close()\n")
+        self.request["stdinPresent"] = False
+        for action in ("run", "analyze", "compile"):
+            for data in (b"x", b"\0"):
+                with self.subTest(action=action, stdin=data):
+                    self.request["action"] = action
+                    frames = self.rejected(stdin=data)
+                    self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                    self.assertEqual(frames[-1]["code"], "bad_request")
+                    self.assertFalse(list(self.output.iterdir()))
+
+    def test_stdin_policy_none_accepts_empty_pipe_with_either_boolean(self):
+        self.source("open('sentinel','w').close()\nprint('must-not-execute')\n")
+        self.source(b"must-not-be-read", "input.txt")
+        for action in ("analyze", "compile"):
+            for present in (False, True):
+                with self.subTest(action=action, stdinPresent=present):
+                    self.request.update(action=action, stdinPresent=present)
+                    process, frames = self.invoke(stdin=b"")
+                    self.assertEqual(process.returncode, 0)
+                    self.assertEqual(self.text(frames), "")
+                    self.assertEqual(self.text(frames, "stderr"), "")
+                    self.assertFalse((self.project / "sentinel").exists())
+                    artifacts = [frame for frame in frames if frame["event"] == "artifact"]
+                    self.assertEqual(len(artifacts), 1 if action == "compile" else 0)
+                    if action == "compile":
+                        self.assertEqual([path.name for path in self.output.iterdir()], ["program.mpy"])
+                        (self.output / "program.mpy").unlink()
+                    else:
+                        self.assertFalse(list(self.output.iterdir()))
+
     def test_compile_failure_never_promotes_artifact(self):
         self.source("def broken(:\n")
         self.request["action"] = "compile"
@@ -357,6 +434,17 @@ class ProtocolTests(unittest.TestCase):
             with self.subTest(missing=key):
                 self.rejected(request)
 
+    def test_session_id_requires_exactly_32_lowercase_hex_characters(self):
+        self.source("open('sentinel','w').close()\n")
+        for value in ("", "a" * 31, "a" * 33, "a" * 64, "A" * 32,
+                      "g" + "0" * 31, "0" * 31 + "\n", "é" * 32,
+                      "01234567-89ab-cdef-0123-456789abcdef", 0, None, []):
+            with self.subTest(sessionId=value):
+                request = copy.deepcopy(self.request)
+                request["sessionId"] = value
+                self.assertEqual(self.rejected(request), [])
+                self.assertFalse(list(self.output.iterdir()))
+
     def test_lease_shapes_exact_package_and_abi(self):
         for key, value in [("packageName", "com.azurekiln.qfli.pyflow"),
                            ("longVersionCode", 1), ("longVersionCode", "01"),
@@ -389,9 +477,6 @@ class ProtocolTests(unittest.TestCase):
         self.rejected()
         (self.project / "main.py").unlink()
         self.source("print(42)")
-        env = self.env.copy()
-        env["QFLI_PYFLOW_ASSETS_ROOT"] = str(self.root)
-        self.rejected(env=env)
         modules = self.assets_root / "real-stdlib"
         self.modules.rename(modules)
         self.modules.symlink_to(modules, target_is_directory=True)
@@ -402,6 +487,52 @@ class ProtocolTests(unittest.TestCase):
         request["projectRoot"] += "/."
         self.rejected(request)
         self.rejected(cwd=self.root)
+
+    def test_action_assets_root_is_request_selected_not_inherited_environment(self):
+        (self.modules / "lease_probe.py").write_text("VALUE='request-lease'\n", encoding="utf-8")
+        unrelated = self.root / "unrelated-assets"
+        (unrelated / "stdlib").mkdir(parents=True)
+        (unrelated / "stdlib" / "lease_probe.py").write_text(
+            "VALUE='wrong-inherited-lease'\n", encoding="utf-8")
+        self.source("import lease_probe\nprint(lease_probe.VALUE)\n")
+        for override in (None, str(unrelated), str(self.root / "missing-override")):
+            with self.subTest(override=override):
+                env = self.env.copy()
+                if override is None:
+                    env.pop("QFLI_PYFLOW_ASSETS_ROOT", None)
+                else:
+                    env["QFLI_PYFLOW_ASSETS_ROOT"] = override
+                process, frames = self.invoke(env=env)
+                self.assertEqual(process.returncode, 0)
+                self.assertEqual(self.text(frames), "request-lease\n")
+                self.assertEqual(self.text(frames, "stderr"), "")
+                self.assertFalse(list(self.output.iterdir()))
+
+    def test_cli_requires_canonical_nofollow_assets_environment_before_vm(self):
+        self.source("open('sentinel','w').close()\n")
+        without_stdlib = self.root / "without-stdlib"
+        without_stdlib.mkdir()
+        root_alias = self.root / "assets-alias"
+        root_alias.symlink_to(self.assets_root, target_is_directory=True)
+        linked_stdlib = self.root / "linked-stdlib"
+        linked_stdlib.mkdir()
+        (linked_stdlib / "stdlib").symlink_to(self.modules, target_is_directory=True)
+        for override in (None, "", "relative-assets", str(self.root / "missing-assets"),
+                         str(without_stdlib), str(self.assets_root) + "/.",
+                         str(self.modules), str(root_alias), str(linked_stdlib)):
+            with self.subTest(override=override):
+                env = self.env.copy()
+                if override is None:
+                    env.pop("QFLI_PYFLOW_ASSETS_ROOT", None)
+                else:
+                    env["QFLI_PYFLOW_ASSETS_ROOT"] = override
+                result = subprocess.run([str(CONFIG.cli), "main.py"], input=b"", cwd=self.project,
+                                        env=env, capture_output=True, timeout=10, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr)
+                self.assertFalse((self.project / "sentinel").exists())
+                self.assertFalse(list(self.output.iterdir()))
 
     def test_joint_output_budget_and_utf8_boundaries(self):
         self.source("import sys\nsys.stdout.write('😀'*40000)\nsys.stderr.write('z'*20000)\n")

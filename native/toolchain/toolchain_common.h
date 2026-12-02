@@ -44,7 +44,8 @@ Fd open_relative_file(int directory,const std::string& relative,int flags);
 bool relative_path(const std::string& path);
 bool inside(const std::string& path,const std::string& root);
 void require_private_directory(int fd);
-std::string leased_assets(const std::string& request_root);
+// Validate the selected lease layout, independently of CLI environment selection.
+std::string leased_assets(const std::string& assets_root);
 std::string leased_modules(const std::string& assets_root);
 void validate_args(const std::vector<std::string>& args);
 bool has_extension(const std::string& path,const char* extension);
@@ -55,6 +56,7 @@ struct Request {
     int timeout_ms=0;
     Fd project_fd,entry_fd,output_fd;
     bool bytecode=false;
+    bool stdin_present=false;
 };
 Request validate_envelope(const Json& json);
 Request validate_request(const Json& json);

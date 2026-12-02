@@ -200,6 +200,10 @@ void nonblocking(int fd) {
 }
 int execute(Request& request,Events& events,Deadline deadline) {
     const auto input=read_stdin(deadline);
+    if(!request.stdin_present && !input.empty())
+        throw Failure("bad_request","stdinPresent=false requires zero request bytes");
+    // run explicitly uses request-only input; analyze/compile use none. Neither
+    // policy reads project input.txt or infers input presence from byte length.
     if(request.action!="run" && !input.empty())
         throw Failure("bad_request","Analyze and compile do not accept stdin");
     if(Clock::now()>=deadline) throw Failure("timeout","Deadline expired before native launch",124);
