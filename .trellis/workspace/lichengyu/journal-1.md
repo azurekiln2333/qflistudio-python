@@ -327,3 +327,16 @@ and target acknowledgment at that SHA while CI repair continued. The new
 Windows setup and real package-compiler library override preserve the gates.
 See [repair evidence and migration snapshot](../../tasks/11-26-github-workspace-migration/research/hosted-57c50fa.json)
 and the execution evidence. Final CI acceptance remains separate.
+
+## Session 10. Python product rollout and user guides
+
+On 2026-12-02 PR #1 integrated the Android release manifest and OHOS HAP and
+APP delivery in `a10f740`. Three user guides and developer notes followed in
+`d485789`. Linux CI then caught a native worker starting before the caller
+could cancel it. PR #2 deferred worker dispatch and preserved both lifecycle
+assertions. All nine workflows and 16 jobs passed at merge `adf01321`.
+
+The [rollout task](../../tasks/archive/2026-12/12-02-product-rollout/integration.md)
+records the two PRs, package hashes, run and job IDs, branch cleanup and the
+cross-app research. The repository retains the user icon and both migration
+stashes. Cross-app implementation waits for the next coordinator's freeze.

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 9
-- **Last Active**: 2026-11-27
+- **Total Sessions**: 10
+- **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~320 | Active |
+| `journal-1.md` | ~342 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 10 | 2026-12-02 | Product rollout, user guides and cancellation repair | `a10f740`, `d485789`, `adf01321` | `main` |
 | 9 | 2026-11-27 | Published migration and hosted repair cycle | `0bf2f38` | `main` |
 | 8 | 2026-11-27 | Migration source preparation; publication paused | None; candidate uncommitted | `ci/app-packages-20261117` |
 | 7 | 2026-11-17 | Native cloud builds and GPL-3.0 alignment | `e03c7ce`, `fafca72`, `c535f60`, `271fff0`, `03ffbb7`, `972627b`, `3991c40` | `ci/native-build-20261117` |
