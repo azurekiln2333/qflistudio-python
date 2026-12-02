@@ -23,6 +23,23 @@ output size without broadening project file access. No global preconfiguration
 outside the VM lock is used. Android C callers use the existing struct-return
 qfli_py_execute family; qfli_py_execute_into is desktop-only today.
 
+The additive options ABI uses explicit source_size and stdin_size. Program argv
+is appended after entry_file as argv[0]. Initialize artifact_fd and bytecode_fd
+to -1; zero initialization alone is invalid for an unused descriptor. A borrowed
+bytecode FD is consumed at its current offset through
+mp_reader_new_file_from_fd(..., false) and mp_raw_code_load inside the existing
+NLR scope. It is never resolved or reopened by pathname. Reader cleanup releases
+reader state on success and exception while leaving the caller's FD open. Buffer
+read-ahead can advance its offset beyond the consumed bytecode. The driver sends
+source=NULL, source_size=0 and bytecode_file=NULL for FD input. Hosted regressions
+replace the original path after opening and assert the original object executes.
+
+Output callbacks receive raw bytes synchronously under the runtime lock. They
+must not throw, longjmp or re-enter the VM. Callback mode avoids duplicate legacy
+capture; pre-VM errors still use the returned error string. The caller owns
+decoding/framing, cancellation-token lifetime and output/input descriptors until
+the synchronous call returns. Legacy signatures and result layout stay intact.
+
 A real C++ PIE driver validates one bounded request, owner/mode/no-follow regular
 files, canonical roots, language/action and pinned lease. It invokes the new C
 entry point in a child process. One writer owns seq and JSONL framing, incremental
@@ -52,6 +69,15 @@ packages/qfli-toolchain-pyflow-<version>-android-arm64-x64.apk. Canonical capabi
 are the sole source for platform profiles and metadata. Both resources match.
 All inventories/provenance are generated and checked on hosted runners.
 
+The hosted staging root is RUNNER_TEMP/qfli-toolchain. Extracted app runtimes go
+under runtime/<abi>, native/toolchain builds under native-build/<abi>, and final
+members go under module/jniLibs/<abi>. Generated assets and the Android manifest
+live in that same module staging directory. The Gradle module receives the
+absolute directory through qfliToolchainStage and explicit version properties.
+The native CMake graph requires QFLI_PY_RUNTIME_LIBRARY, imports that library,
+and emits the qfli_toolchain and qfli_python executable targets with .so package
+names. Linux hosted tests use the fresh host FFI library with the same graph.
+
 ## Integration and compatibility
 
 Do not implement a guessed OHOS common receiver. Core owns codecs, canonical
@@ -63,6 +89,21 @@ No bundled runtime replacement, CPython compatibility claim or security sandbox
 is introduced. Distribution signing is centralized; producer output is debug or
 unsigned. Rollback reverts this feature and restores the previous pinned Core,
 preserving user projects and lease-owned data.
+
+Next owns installed-package snapshot trust and the launch lease recheck. The
+driver validates the owner-only request, package, compiled ABI, decimal version
+and digest syntax, then echoes the complete lease. No extra trusted environment
+key or circular self-embedded manifest digest is introduced. Next has explicitly
+accepted QFLI_PYFLOW_ASSETS_ROOT as an owner adapter variable equal to verified
+assetsRoot; the trailing stdlib import root remains within the same inventoried
+lease. Its immutable amendment receipt is pending. Read the frozen contract with
+git show at the recorded SHA while its checkout contains amendment edits.
+
+The Next-owned reusable Android gate API and immutable green workflow revision
+are still pending, as is the green Core receiver revision. Candidate identity,
+same-run/attempt receipt and unchanged final-upload wiring must follow their
+delivered contracts. Host tests or package inspection do not satisfy Next-UID,
+signer-set or actual 16 KiB emulator execution acceptance.
 
 ## File boundaries
 
