@@ -1,0 +1,26 @@
+# Execution and review
+
+The approved frozen contract and local design were reviewed before marking this
+record in_progress. The root owns Git/PR/CI. Workers edit disjoint scopes in one
+isolated worktree and must preserve each other's changes.
+
+1. Add common byte-oriented execution options without changing the legacy ABI.
+   Cover embedded NUL, argv, leased imports, output FD separation, compile without
+   side effects, cancellation, cleanup and repeated legacy calls on hosted C tests.
+2. Build real PIE action/CLI adapters against the app's final runtime bytes.
+   Cover strict JSON/UTF-8, duplicate keys, request paths/ownership, output framing,
+   lease identity, finite stdin, limits, nonzero exits and bytecode rerun.
+3. Add pure universal Android packaging, exact producer/provenance, inventory and
+   package inspection; upload only after runtime and package checks pass.
+4. Pin Core's delivered green implementation, integrate its shared OHOS receiver
+   and Python adapter, and compare generated shared source/capability bytes.
+5. Coordinate Next-UID two-APK hosted validation and central signer equality.
+   Do not substitute shell-only or own-app execution for the integration gate.
+6. Review each change, commit explicit files, push the feature branch and keep the
+   PR open until every required exact-head run passes. Read failed logs with gh.
+7. Merge only green source, validate main, update specs/evidence, archive the task,
+   remove merged branch refs and move the detached worktree into the recycler.
+
+No local build/test/analyzer/install/formatter/generator or artifact download.
+Static reads and allowed text checks only. Unknown Core/Next implementations are
+external dependencies, not permission to invent API names or weaken acceptance.
