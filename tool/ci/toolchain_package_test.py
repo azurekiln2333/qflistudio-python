@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import io
 import json
 from pathlib import Path
 import shutil
@@ -108,7 +109,7 @@ class ToolchainPackageTests(unittest.TestCase):
             return "Verification successful\n"
         raise AssertionError(f"unexpected tool invocation: {label} {argv}")
 
-    def xmltree_fixture(self, escaped_strings: bool = False) -> str:
+    def xmltree_fixture(self, escaped_strings: bool = False, aapt2: bool = False) -> str:
         manifest = package.load_json(self.stage_root / "module/assets/qfli-toolchain/manifest.json")
         values = {
             "protocol": package.PROTOCOL,
@@ -137,7 +138,15 @@ class ToolchainPackageTests(unittest.TestCase):
                 f'        A: android:name(0x01010003)="{full}" (Raw: "{full}")',
                 f"        A: android:value(0x01010024)={quoted} (Raw: {quoted})",
             ]
-        return "\n".join(lines) + "\n"
+        report = "\n".join(lines) + "\n"
+        if aapt2:
+            # AOSP Debug.cpp XmlPrinter emits namespace_uri; BinaryPrimitive's
+            # PrettyPrint emits literal booleans (android-15.0.0_r1).
+            report = report.replace("A: android:", f"A: {package.ANDROID_NS}:")
+            report = report.replace("(type 0x12)0x0", "false")
+            report = report.replace("(type 0x12)0xffffffff", "true")
+            report = report.replace("(type 0x10)0x1d", "29")
+        return report
 
     def inspect_candidate(self) -> None:
         args = type("Args", (), {
@@ -154,8 +163,141 @@ class ToolchainPackageTests(unittest.TestCase):
 
     def test_stage_prepare_inspect_accept_exact_runtime_and_module(self):
         self.make_apk(self.apk)
+        self.xmltree_transform = lambda _report: self.xmltree_fixture(aapt2=True)
         self.inspect_candidate()
         self.assertEqual(len(self.prepared["nativeFiles"]), 6)
+
+    def test_official_aapt2_uri_booleans_and_bound_alias_equivalence(self):
+        self.make_apk(self.apk)
+        official = self.xmltree_fixture(aapt2=True)
+        has_code = f"{package.ANDROID_NS}:hasCode(0x0101000c)=false"
+        for report in (
+            official,
+            official.replace(has_code, 'android:hasCode(0x0101000c)=false (Raw: "false")'),
+            official.replace("N: android=", "N: platform="),
+            official.replace(f"N: android={package.ANDROID_NS} (line=1)\n", ""),
+            self.xmltree_fixture(escaped_strings=True, aapt2=True),
+        ):
+            with self.subTest(report=report[:120]):
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                self.inspect_candidate()
+
+    def test_aapt2_application_local_namespace_closes_prior_sibling(self):
+        self.make_apk(self.apk)
+        official_lines = self.xmltree_fixture(aapt2=True).splitlines()
+        application_start = official_lines.index("    E: application (line=3)")
+        # XmlPrinter prints a declaration at the sibling indent, then indents
+        # the declaring element and its contents by one more level.
+        prefix = [
+            "E: manifest (line=1)",
+            f'  A: package="{package.APPLICATION_ID}" (Raw: "{package.APPLICATION_ID}")',
+            "  E: uses-sdk (line=2)",
+            f"  N: android={package.ANDROID_NS} (line=3)",
+        ]
+        application_lines = official_lines[application_start:]
+        for bound_alias in (False, True):
+            suffix = "\n".join(application_lines)
+            if bound_alias:
+                suffix = suffix.replace(f"A: {package.ANDROID_NS}:", "A: android:")
+            report = "\n".join(prefix) + "\n" + suffix + "\n"
+            with self.subTest(bound_alias=bound_alias):
+                tree = package.parse_aapt2_xmltree(report)
+                self.assertEqual([node.tag for node in tree], ["uses-sdk", "application"])
+                self.assertEqual(list(tree[0]), [])
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                self.inspect_candidate()
+
+    def test_aapt2_rejects_namespace_lookalikes_unbound_alias_and_duplicate_aliases(self):
+        self.make_apk(self.apk)
+        official = self.xmltree_fixture(aapt2=True)
+        android = package.ANDROID_NS
+        has_code = f"      A: {android}:hasCode(0x0101000c)=false\n"
+        reports = [official.replace(f"A: {android}:", f"A: {lookalike}:") for lookalike in (
+            "https://schemas.android.com/apk/res/android",
+            "http://schemas.android.com/apk/res/android.evil",
+            "http://schemas.android.com/apk/res/android/",
+            "http://example.com/apk/res/android",
+            "unrelated",
+        )]
+        reports += [
+            official.replace(f"N: android={android}", "N: android=http://example.com/android"),
+            self.xmltree_fixture().replace(f"N: android={android} (line=1)\n", ""),
+            official.replace(has_code, has_code + has_code),
+            official.replace(has_code, has_code + "      A: android:hasCode(0x0101000c)=false\n"),
+            official.replace(has_code, has_code + "      A: android:hasCode(0x0101000c)=true\n"),
+            official.replace(":hasCode(", ":hasCodeExtra("),
+            official.replace(f"A: {android}:hasCode", "A: hasCode"),
+            official.replace(f"A: {android}:name", "A: unrelated:name"),
+            official.replace(f"A: {android}:value", "A: unrelated:value"),
+            # A binding on uses-sdk ends before its sibling application.
+            self.xmltree_fixture().replace(f"N: android={android} (line=1)\n", "").replace(
+                "    E: uses-sdk (line=2)\n",
+                f"    N: android={android} (line=2)\n      E: uses-sdk (line=2)\n").replace(
+                "      A: android:minSdkVersion", "        A: android:minSdkVersion"),
+            official.replace(f'A: {android}:value(0x01010024)="python"',
+                             f'A: {android}:value(0x01010024)="python"\n'
+                             '        A: android:value(0x01010024)="python"'),
+        ]
+        for report in reports:
+            with self.subTest(report=report[:120]):
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                with mock.patch.object(package.sys, "stderr", io.StringIO()):
+                    with self.assertRaises(package.PackageError):
+                        self.inspect_candidate()
+
+    def test_aapt2_uri_still_requires_false_boolean_and_node_local_metadata(self):
+        self.make_apk(self.apk)
+        official = self.xmltree_fixture(aapt2=True)
+        has_code = f"      A: {package.ANDROID_NS}:hasCode(0x0101000c)=false\n"
+        reports = [official.replace(has_code, has_code.replace("=false", f"={wrong}")) for wrong in (
+            "true", '"false" (Raw: "false")', "0", "(type 0x10)0x0", 'false (Raw: "true")',
+        )]
+        swapped = official.replace("com.azurekiln.qfli.toolchain.protocol", "TEMP")
+        swapped = swapped.replace("com.azurekiln.qfli.toolchain.language",
+                                  "com.azurekiln.qfli.toolchain.protocol")
+        reports += [
+            swapped.replace("TEMP", "com.azurekiln.qfli.toolchain.language"),
+            official.replace(has_code, "") + has_code.replace("      A:", "        A:"),
+            official.replace(f'{package.ANDROID_NS}:value(0x01010024)="python"',
+                             f'{package.ANDROID_NS}:resource(0x01010025)="python"'),
+        ]
+        for report in reports:
+            with self.subTest(report=report[-120:]):
+                self.xmltree_transform = lambda _report, replacement=report: replacement
+                with mock.patch.object(package.sys, "stderr", io.StringIO()):
+                    with self.assertRaises(package.PackageError):
+                        self.inspect_candidate()
+
+    def test_manifest_validation_failure_logs_bounded_raw_dump_and_remains_failure(self):
+        self.make_apk(self.apk)
+        official = self.xmltree_fixture(aapt2=True)
+        report = official.replace(":hasCode(0x0101000c)=false", ":hasCode(0x0101000c)=true")
+        report += "padding\n" * 210 + "beyond-line-limit\n"
+        self.xmltree_transform = lambda _report: report
+        output = io.StringIO()
+        with mock.patch.object(package.sys, "stderr", output):
+            with self.assertRaisesRegex(package.PackageError, "hasCode=false"):
+                self.inspect_candidate()
+        diagnostic = output.getvalue()
+        self.assertIn(f"{package.ANDROID_NS}:hasCode(0x0101000c)=true", diagnostic)
+        self.assertIn("[manifest dump truncated]", diagnostic)
+        self.assertNotIn("beyond-line-limit", diagnostic)
+        self.assertLessEqual(len(diagnostic.splitlines()), 203)
+
+    def test_raw_manifest_dump_has_utf8_byte_limit_and_short_dump_is_complete(self):
+        for report in ("é" * 20000 + "\nbeyond-byte-limit\n", "E: manifest (line=1)\n"):
+            output = io.StringIO()
+            with mock.patch.object(package.sys, "stderr", output):
+                package.dump_aapt2_manifest_failure(report)
+            diagnostic = output.getvalue()
+            self.assertLessEqual(len(diagnostic.encode("utf-8")), 32768 + 200)
+            if report.startswith("é"):
+                self.assertIn("[manifest dump truncated]", diagnostic)
+                self.assertNotIn("beyond-byte-limit", diagnostic)
+                self.assertNotIn("\ufffd", diagnostic)
+            else:
+                self.assertIn(report, diagnostic)
+                self.assertNotIn("[manifest dump truncated]", diagnostic)
 
     def test_typed_and_literal_booleans_and_aapt2_string_printers(self):
         self.make_apk(self.apk)

@@ -218,8 +218,14 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
   `extractNativeLibs=true`, no application class, components or permissions.
   Parse aapt2 element ownership. Match each metadata name/value on one unique
   application child; substring matches across different nodes are invalid.
+  Normalize only the exact Android namespace URI. Accept the `android:` alias
+  only within an explicit binding to that URI, and reject duplicate attributes
+  after normalization. AAPT2 prints attribute namespace URIs independently of
+  declared prefix names; fixtures must cover that actual printer representation.
   Accept literal booleans or TYPE_INT_BOOLEAN `0x12`; integer/string zero is
   not false, and a conflicting Raw boolean is invalid.
+  On manifest validation failure, retain the failed result and print at most
+  200 lines / 32 KiB of the raw aapt2 dump, with an explicit truncation marker.
 - Keep the output diagnostic-only until reviewed green Core, Next reusable
   gate, upload-wrapper and verifier revisions are pinned and same-run/attempt
   candidate, gate and unchanged-member promotion are wired. Diagnostics set
@@ -247,7 +253,9 @@ Bad: relabel diagnostic checksums as an accepted toolchain release.
 Hosted `tool/ci/*_test.py` discovery runs `toolchain_package_test.py` once on
 each check host. Cover raw runtime identity despite updated inventory, exact
 lease layout, member tampering, ELF constraints, typed/literal booleans,
-node-local metadata, forbidden components and diagnostic receipt separation.
+exact namespace identity and scoped aliases, normalized attribute duplicates,
+node-local metadata, forbidden components, bounded manifest diagnostics and
+diagnostic receipt separation.
 Real package inspection uses `llvm-readelf`, `aapt2` and `zipalign -c -P 16`.
 It does not establish Next-UID execution, signer-set equality or device behavior.
 

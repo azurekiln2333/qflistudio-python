@@ -545,10 +545,29 @@ def validate_native_records(records: object) -> dict[str, dict[str, object]]:
 
 
 def parse_aapt2_xmltree(report: str) -> ET.Element:
-    """Keep attribute ownership from aapt2's indented binary-XML dump."""
+    """Keep attribute ownership and exact Android namespace identity."""
     root: ET.Element | None = None
     stack: list[tuple[int, ET.Element]] = []
+    android_prefix_scopes: list[int] = []
     for line in report.splitlines():
+        indent = len(line) - len(line.lstrip(" "))
+        if re.match(r" *[NEA]:", line):
+            while android_prefix_scopes and android_prefix_scopes[-1] >= indent:
+                android_prefix_scopes.pop()
+        namespace = re.fullmatch(
+            r" *N:\s+([A-Za-z_][A-Za-z0-9_.-]*|)=([^\s]+)(?:\s+\(line=-?[0-9]+\))?\s*", line)
+        if namespace:
+            # Namespace declarations precede their element and add indentation.
+            # Close prior siblings before the following E: chooses its parent.
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            if namespace.group(1) == "android":
+                if namespace.group(2) != ANDROID_NS:
+                    fail("aapt2 android prefix is not bound to the Android namespace")
+                android_prefix_scopes.append(indent)
+            continue
+        if re.match(r"\s*N:", line):
+            fail("aapt2 manifest contains a malformed namespace declaration")
         element = re.fullmatch(
             r"( *)E:\s+([A-Za-z_][A-Za-z0-9_.:-]*)(?:\s+\(line=-?[0-9]+\))?\s*", line)
         if element:
@@ -570,6 +589,17 @@ def parse_aapt2_xmltree(report: str) -> ET.Element:
             if not attribute:
                 fail("aapt2 manifest contains a malformed attribute")
             indent, key, value = len(attribute.group(1)), attribute.group(2), attribute.group(3)
+            # AAPT2 Debug.cpp prints namespace_uri, not its declared prefix.
+            # Keep the legacy android: spelling only with an exact binding.
+            if key.startswith(f"{ANDROID_NS}:"):
+                key = "android:" + key[len(ANDROID_NS) + 1:]
+            elif key.startswith("android:"):
+                if not android_prefix_scopes:
+                    fail("aapt2 manifest uses an unbound android attribute prefix")
+            elif ":" in key:
+                fail(f"aapt2 manifest has an unapproved attribute namespace: {key}")
+            if key.startswith("android:") and not re.fullmatch(r"android:[A-Za-z_][A-Za-z0-9_.-]*", key):
+                fail("aapt2 manifest contains a malformed Android attribute name")
             while stack and stack[-1][0] >= indent:
                 stack.pop()
             if not stack:
@@ -641,6 +671,17 @@ def validate_android_xmltree(report: str, metadata: dict[str, str]) -> None:
         seen.add(key)
     if seen != set(metadata):
         fail(f"Android manifest metadata is missing keys: {sorted(set(metadata) - seen)}")
+
+
+def dump_aapt2_manifest_failure(report: str) -> None:
+    """Expose generated manifest text on failure without unbounded log output."""
+    excerpt = report.encode("utf-8", errors="replace")[:32768].decode("utf-8", errors="ignore")
+    excerpt = "\n".join(excerpt.splitlines()[:200])
+    print("--- aapt2 AndroidManifest.xml raw dump (max 200 lines / 32768 bytes) ---", file=sys.stderr)
+    print(excerpt, file=sys.stderr)
+    if excerpt != report.rstrip("\r\n"):
+        print("[manifest dump truncated]", file=sys.stderr)
+    print("--- end aapt2 AndroidManifest.xml raw dump ---", file=sys.stderr)
 
 
 def inspect(args: argparse.Namespace) -> None:
@@ -730,7 +771,11 @@ def inspect(args: argparse.Namespace) -> None:
         "commands": "{}", "assetsVersion": manifest["assets"]["version"],
         "manifest": "qfli-toolchain/manifest.json",
     }
-    validate_android_xmltree(xmltree, metadata)
+    try:
+        validate_android_xmltree(xmltree, metadata)
+    except PackageError:
+        dump_aapt2_manifest_failure(xmltree)
+        raise
     run_tool([args.zipalign, "-c", "-P", "16", "-v", "4", str(apk_path)], "zipalign 16 KiB check")
     print(f"PASS candidate APK {apk_path.name}: app runtime bytes unchanged, two ABI inventories, true PIE, 16 KiB ELF/ZIP alignment and pure manifest")
 

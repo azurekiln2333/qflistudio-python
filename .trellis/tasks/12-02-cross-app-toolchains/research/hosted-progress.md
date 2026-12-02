@@ -66,13 +66,36 @@ no-DEX guard while correcting the module's generated-code configuration.
 The bounded follow-up disables generated BuildConfig/resource values and
 enables standard release R8 shrinking. AGP's generated R jar is an independent
 class input; javac reporting no source does not prove the absence of bytecode.
-The actual no-DEX package result still requires a new hosted run.
+Commit `942e3a09c0a8f5c0610003f6aa1e42c023596049` contains that follow-up.
+PR Android run `46922007050` executed R8 and passed the no-DEX guard. It then
+failed the later `hasCode=false` manifest assertion. The failed log did not
+include the actual aapt2 XML dump, so it does not establish that the packaged
+boolean changed. Preserve the guard and capture/validate the actual printer
+representation. Push Android run `46921786494` reached the same later failure.
+All nine PR workflows completed at this head: eight succeeded, and only App
+Android failed. The successful runs are checks `46922006317`, Native Android
+`46922006274`, Native Apple `46922006493`, Native OHOS `46922006640`, App Linux
+`46922006624`, App Windows `46922006918`, App OHOS `46922007040` and App Apple
+`46922006388`.
+
+The parser follow-up handles the exact Android namespace URI printed by
+AAPT2 and accepts a short `android:` alias only under its scoped explicit
+binding. It retains boolean types, node-local metadata and duplicate rejection,
+and exposes a bounded raw manifest dump on failure. AOSP frameworks/base
+`4e43ad12e1b211f15152e9c5b16b0fe88e6b93f3`, `tools/aapt2/Debug.cpp` XmlPrinter
+and `ResourceValues.cpp` BinaryPrimitive::PrettyPrint establish the URI and
+literal-boolean printer behavior. New fixtures cover those representations
+and reject namespace lookalikes, wrong types, cross-node metadata and normalized
+duplicates. This follow-up still requires a new exact-head hosted run.
 
 Commit `e119292` changes the three directory-only opens to search-only `O_PATH`
 descriptors, preserving no-follow, final permissions and regular-file checks.
 The added hosted nonroot regression independently proves `O_RDONLY` fails with
 `EACCES` on two `0111` directories before checking run, compile, CLI and link
-rejection. Independent source review passed; new hosted evidence is pending.
+rejection. Independent source review passed. At `942e3a09`, PR hosted checks
+`46922006317` executed that case successfully and passed all 26 protocol tests
+in 4.322 seconds. Both hosts again passed 61 helper, 30 debugger, 38 real-VM/
+audit and four source-overlay cases. This remains host component evidence.
 
 The output stays on runner diagnostic staging. It has no contract provenance,
 candidate/gate/promotion receipt or final toolchain artifact upload while the
