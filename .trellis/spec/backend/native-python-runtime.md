@@ -14,7 +14,13 @@ QfliPyRunResult qfli_py_run(const char *source, const char *stdin_text,
     int heap_kb, const char *project_dir, const char *entry_file,
     int compile_only);
 void qfli_py_result_free(QfliPyRunResult *result);
+QfliPyRunResult qfli_py_execute_options(const QfliPyExecutionOptions *options);
 ```
+
+`qfli_py_execute_options` is the additive byte-oriented C entry point declared in
+`native/src/qfli_py_bridge.h`. Keep the legacy function signatures, debugger ABI
+and `QfliPyRunResult` layout unchanged. Android links the struct-return entry;
+the desktop-only `qfli_py_ffi.c` supplies the `_into` wrappers.
 
 NAPI exports asynchronous `run(source, stdin, heapKb, projectPath, entryFile,
 compileOnly, token, artifactOutput, bytecodeFile)` plus `version()`,
@@ -75,6 +81,8 @@ backend SO and no matching Flutter runtime. Rebuild that ABI before testing it.
 
 ## 3. Contracts
 
+The following text request/response contract applies to legacy app adapters.
+
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `source` | string | Entry source; C strings are UTF-8 and NUL terminated |
@@ -86,8 +94,47 @@ backend SO and no matching Flutter runtime. Rebuild that ABI before testing it.
 Response: `{exitCode: number, output: string, error: string|null,
 truncated: boolean}`. Probe: `{available: boolean, version: string,
 detail: string}`. The C caller frees result buffers with `qfli_py_result_free`.
-HAL stdout/stderr arrays have capacities of 256 KiB and 64 KiB respectively.
-The C result is NUL-terminated text, not an arbitrary binary output channel.
+Legacy HAL stdout/stderr arrays have capacities of 256 KiB and 64 KiB
+respectively. The legacy C result is NUL-terminated text, not an arbitrary
+binary output channel.
+
+### Byte-oriented execution options
+
+The options entry consumes `source_size` and `stdin_size` byte lengths; it never
+uses `strlen` for those buffers. Empty source uses a non-NULL pointer and size
+zero. NULL source is valid only with size zero and one bytecode input. Reject
+source plus bytecode, or bytecode path plus FD. NULL stdin requires size zero.
+`argv_count`/`argv` contain program arguments appended after `entry_file` as
+`sys.argv[0]`; callers validate UTF-8 and argument budgets before invoking C.
+
+Initialize `artifact_fd` and `bytecode_fd` to **-1**. Both are borrowed until the
+synchronous call returns. An artifact FD requires compile-only mode. The runtime
+writes at its current offset, enforces `artifact_byte_limit` before each write,
+and never seeks, truncates, closes or tracks it as a Python file. Zero budget
+permits no bytes. The caller creates a fresh regular output and removes partial
+output after failure. This separate output destination never broadens Python's
+project file-access root.
+
+For a prevalidated bytecode FD, call `mp_reader_new_file_from_fd(..., false)` and
+`mp_raw_code_load` inside the existing NLR scope. Reader cleanup releases reader
+state on success and exception without closing or reopening the caller's FD.
+Reading advances its offset and can read ahead; no exact final offset is promised.
+Keep the legacy pathname-loading behavior confined to legacy/path callers.
+
+`output_callback(sink, bytes, length, opaque)` receives raw bytes synchronously
+under the VM lock, including NUL and invalid UTF-8. Sink 1 is stdout and sink 2
+is stderr. Callback mode bypasses legacy capture. Once the VM starts, returned
+output is empty and error is NULL even for a Python exception; use the exit code
+and callback diagnostics. Pre-VM validation/cancellation errors still return an
+error string. Without a callback the legacy capture remains available. Callbacks
+must not re-enter the VM, throw C++ exceptions or longjmp. A callback may request
+token cancellation. Clear borrowed HAL pointers before unlocking the runtime.
+
+A nonempty `leased_module_root` replaces the legacy project-local bundled root,
+following the entry directory, project and project `lib`. The owner adapter
+validates this directory within its pinned inventoried lease. VM reset removes
+the leased path between invocations. This interface grants neither sandboxing
+nor package installation. The caller retains the cancel token until return.
 
 `input()`, `sys.stdin` and `sys.stdin.buffer` share the finite HAL cursor.
 `input()` returns `CHAR_CTRL_D` on exhausted input so upstream raises EOFError;
@@ -212,6 +259,11 @@ window. Task evidence must identify the actual source and artifact tested.
 | Invalid mode | `ValueError` |
 | Directory passed to `open` | `OSError: EISDIR` |
 | Native module missing | Probe unavailable / `QFLI_PY_MODULE_MISSING` |
+| Invalid options or ambiguous source/bytecode inputs | Exit 1 before VM launch; returned diagnostic |
+| Callback-mode runtime exception | Nonzero exit; exception bytes through stderr callback |
+| Borrowed artifact exceeds byte limit | Exit 1; caller retains FD and discards partial output |
+| Borrowed bytecode pathname replaced after open | Load the original FD object; never reopen pathname |
+| Options pre-start cancellation | Exit 130; returned diagnostic, no source side effect |
 
 ## 5. Good / Base / Bad Cases
 
@@ -220,6 +272,10 @@ window. Task evidence must identify the actual source and artifact tested.
 - Base: `print(42)` returns `42\n`; a bare `42` returns no output.
 - Bad: `open('../outside.txt', 'w')` fails; syntax checking
   `open('new.txt', 'w')` must not create the file.
+- Good: options compile into a fresh caller-owned FD outside the project;
+  Python `open` remains confined to its existing project boundary.
+- Bad: using zero-initialized unused FDs or decoding callback bytes with strlen
+  confuses stdin ownership and loses binary output after NUL.
 - Unsupported: CPython extension modules, pip, `os`, networking,
   `encoding/errors/newline` arguments and interactive stdin.
 
@@ -231,6 +287,13 @@ window. Task evidence must identify the actual source and artifact tested.
   after both successful and exceptional runs.
 - Include finite stdio EOF, shared input/text/binary cursor, stderr routing,
   integer-exit overflow and subsequent successful execution.
+- `native/tests/toolchain_runtime.c` runs after smoke with the same real runtime
+  source list on hosted Linux. Assert raw NUL/invalid-UTF-8/CRLF I/O, explicit
+  source length, callback output beyond legacy capacity, program argv, import
+  priority/reset, nonexecuting compile and independent output roots. Verify
+  zero/bounded artifact writes, original-bytecode-FD execution after pathname
+  replacement, caller FD retention on malformed bytecode, cancellation and
+  repeated legacy descriptor cleanup. Never run this suite locally.
 - Android: build APK, inspect all ABI libraries and 16 KiB ELF/ZIP alignment,
   install on emulator, verify all debug JNI self-checks and an editor project
   that imports a helper, consumes `input.txt` and writes a project file.
@@ -273,6 +336,10 @@ if (!compile_only) mp_call_function_0(module_fun);
 Closing only files explicitly closed in Python leaks descriptors between
 VM invocations. Always call `qfli_py_file_end()` before `mp_deinit()` on
 normal and exceptional completion.
+
+Wrong: pass an already-open `.mpy` back through `realpath` or `/proc/self/fd`
+and claim pinned identity. Correct: use the borrowed FD reader directly, with
+`close_fd=false`, then let the caller close it after synchronous completion.
 
 Wrong: use upstream MCU stdio unchanged with finite stdin; it returns requested
 read size even after `mp_hal_stdin_rx_chr()` returns -1. Correct: return the

@@ -9,6 +9,7 @@
 #define QFLI_PY_HAL_H
 
 #include <stddef.h>
+#include "qfli_py_bridge.h"
 
 /*
  * 输出有两条去处。Python 程序自己的 print 走 stdout；未捕获异常的 traceback
@@ -26,6 +27,13 @@ typedef enum {
 
 /* 清空两条输出流，并把整段标准输入交给 HAL。每次运行前调一次。 */
 void qfli_py_hal_reset(const char *stdin_text);
+
+/* Called only while holding the runtime lock. Callback mode bypasses legacy
+ * capture so embedded NUL and output beyond its fixed buffers remain intact. */
+void qfli_py_hal_reset_bytes(const unsigned char *stdin_data, size_t stdin_size,
+    QfliPyOutputCallback callback, void *opaque);
+/* Clear borrowed input/callback state before releasing the runtime lock. */
+void qfli_py_hal_finish(void);
 
 /* 切换后续输出的去向。 */
 void qfli_py_hal_set_sink(qfli_py_sink_t sink);

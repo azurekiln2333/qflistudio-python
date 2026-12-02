@@ -12,6 +12,8 @@
 #ifndef QFLI_PY_BRIDGE_H
 #define QFLI_PY_BRIDGE_H
 
+#include <stddef.h>
+
 #if defined(_WIN32)
 #define QFLI_PY_API __declspec(dllexport)
 #elif defined(__GNUC__)
@@ -86,6 +88,60 @@ QFLI_PY_API void qfli_py_execute_into(QfliPyRunResult *result,
     const char *source, const char *stdin_text, int heap_kb,
     const char *project_dir, const char *entry_file, int compile_only,
     QfliPyCancel *token, const char *artifact_output, const char *bytecode_file);
+
+enum {
+    QFLI_PY_OUTPUT_STDOUT = 1,
+    QFLI_PY_OUTPUT_STDERR = 2,
+};
+
+/* Synchronous borrowed bytes, before any legacy NUL-terminated capture.
+ * The callback must not re-enter the VM, throw, or longjmp. It may request
+ * cancellation through qfli_py_cancel_request(). */
+typedef void (*QfliPyOutputCallback)(int sink, const unsigned char *bytes,
+    size_t length, void *opaque);
+
+/* Additive execution ABI. All pointers, the token and both FDs are borrowed
+ * until qfli_py_execute_options() returns. Initialize both FDs to -1.
+ * source/stdin sizes are bytes; neither buffer needs a trailing NUL. Source
+ * may be NULL only with zero source_size and a bytecode path or borrowed FD.
+ * Select exactly one source: a non-NULL source (including empty source), a
+ * nonempty bytecode_file, or bytecode_fd >= 0. Ambiguous inputs are rejected.
+ * argv contains program arguments only, appended after entry_file as argv[0].
+ * A nonempty leased_module_root replaces the project-local bundled root,
+ * following entry/project/lib without changing the project file-access root.
+ * A compile-only artifact uses the caller's current FD offset and hard byte
+ * limit (zero permits no bytes); the runtime never seeks, truncates or closes
+ * the FD. The caller validates/creates the regular output file and discards
+ * any partial output on failure.
+ * With a callback, VM output is callback-only: successful setup returns empty
+ * output/NULL error even for a Python exception. Pre-VM errors and pre-start
+ * cancellation still return their diagnostic in QfliPyRunResult.error.
+ * The caller owns stream decoding, output budgets, framing and exit mapping. */
+typedef struct {
+    const char *source;
+    size_t source_size;
+    const unsigned char *stdin_data;
+    size_t stdin_size;
+    int heap_kb;
+    const char *project_dir;
+    const char *entry_file;
+    int compile_only;
+    QfliPyCancel *cancel_token;
+    const char *bytecode_file;
+    size_t argv_count;
+    const char *const *argv;
+    const char *leased_module_root;
+    int artifact_fd;
+    size_t artifact_byte_limit;
+    QfliPyOutputCallback output_callback;
+    void *output_opaque;
+    /* -1 uses bytecode_file/source. Otherwise read the already-open regular
+     * .mpy at its current offset without reopening, seeking, or closing it. */
+    int bytecode_fd;
+} QfliPyExecutionOptions;
+
+QFLI_PY_API QfliPyRunResult qfli_py_execute_options(
+    const QfliPyExecutionOptions *options);
 
 /* 释放 qfli_py_run 返回的两个缓冲区。可以安全地对 NULL 调用。 */
 QFLI_PY_API void qfli_py_result_free(QfliPyRunResult *result);
