@@ -124,9 +124,49 @@ The output stays on runner diagnostic staging. It has no contract provenance,
 candidate/gate/promotion receipt or final toolchain artifact upload while the
 external pins are missing. Host component tests do not prove Android execution.
 
+## Queued-cancellation fixture acceptance
+
+Commit `dc99c5eac554d0ee5dfce0756b2512088a7529cf` synchronizes the ordinary
+VM holder and queued debug worker with ready/release markers. Nested failure
+cleanup attempts release and joins both workers. No production runtime changed.
+All nine pull-request workflows passed at that exact source:
+
+| Workflow | Run ID | Result |
+| --- | --- | --- |
+| Native Android | 47017046008 | success |
+| Native Apple | 47017045881 | success |
+| Native OHOS | 47017045872 | success |
+| App hosted checks | 47017045887 | success |
+| App Android | 47017045869 | success |
+| App OHOS | 47017045840 | success |
+| App Apple | 47017045853 | success |
+| App Linux | 47017045879 | success |
+| App Windows | 47017046071 | success |
+
+Hosted Linux ran 26 protocol, 67 packaging/helper, 30 debugger, 38 real-VM/audit
+and four overlay cases. macOS Native Apple job `143949001279` ran 30 debugger
+cases in 1.091 seconds, including the queued-stop case at
+`2026-12-03T02:09:11.882Z`. Native macOS artifact `15677383560` has upload digest
+`d2d09a40f5d2e17e73305039fb1804b9c8c2f79aed`.
+These are component results. Packaging retains its existing unsigned/debug or
+ad-hoc signing limits and does not establish Next-UID or release acceptance.
+The separate push run `47017038847` ended cancelled at `2026-12-03T02:51:54Z`:
+Linux job `143948977049` stopped during native prerequisites/runtime checks.
+Its Windows and workflow-check jobs passed. This cancelled push run is not a
+tenth successful PR run; its log requires separate diagnosis.
+
+## Amendment 2 handoff
+
+Read exact Next commit `9e74ae678acf87573700161c38bc83e4aa09334f` and compare
+its design with amendment 1. The design blob is
+`e791debc8f9518009ba3b412461cce8ca1244cae`. Parser/version/entry follow-up and
+its expanded hosted corpus are assigned. The preceding green runs do not test
+that follow-up. Next owns the private complete snapshot; amendment 2 changes no
+OHOS, capability, runtime or release record schemas.
+
 ## External integration gates
 
-- Contract: Next `a22773e89f6a04bfcb3006342c10da84fd1217cb`, revision 1 amendment 1.
+- Contract: Next `9e74ae678acf87573700161c38bc83e4aa09334f`, revision 1 amendment 2.
 - Core S3: owner confirms no implementation candidate/API/green run yet.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.

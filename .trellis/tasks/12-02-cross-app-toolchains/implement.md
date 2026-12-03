@@ -12,6 +12,10 @@ isolated worktree and must preserve each other's changes.
    lease identity, finite stdin, limits, nonzero exits and bytecode rerun.
    Apply amendment 1: required boolean stdinPresent, canonical 32-hex sessionId,
    explicit empty-input cases and preaccept versus correlated error coverage.
+   Apply amendment 2 at 9e74ae678acf87573700161c38bc83e4aa09334f: preserve JSON
+   numeric tokens, distinguish structural rejection from semantic errors, enforce
+   canonical positive int64 lease strings and 240-byte UTF-8 entry paths. Keep
+   snapshot preparation/limits owned by Next and cover search-only ancestors.
 3. Add pure universal Android packaging, exact producer/provenance, inventory and
    package inspection. Follow the frozen candidate/gate/promotion record schema.
    Bind direct same-run/attempt outputs and promote unchanged original bytes

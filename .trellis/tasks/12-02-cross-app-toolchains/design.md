@@ -1,9 +1,10 @@
 # Python adapter design
 
-The Next revision-1 amendment-1 contract is frozen at
-`a22773e89f6a04bfcb3006342c10da84fd1217cb`. Its design blob is
-`777e94c40eb613f293701019f4b1f3fee5012310`. The original freeze
-`8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c` remains historical. This document selects local
+The Next revision-1 amendment-2 contract is frozen at
+`9e74ae678acf87573700161c38bc83e4aa09334f`. Its design blob is
+`e791debc8f9518009ba3b412461cce8ca1244cae`. Amendment 1 at
+`a22773e89f6a04bfcb3006342c10da84fd1217cb` and the original freeze
+`8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c` remain historical. This document selects local
 implementation boundaries; it does not amend wire fields or shared schemas.
 
 ## Behavior gap and ownership
@@ -116,6 +117,26 @@ lease trust separate from subsequent semantic validation. An untrusted request
 gets empty stdout, one fixed bounded stderr diagnostic and exit 2. A trusted
 envelope gets accepted with the exact lease, then a correlated semantic error
 before any operation side effect.
+
+Amendment 2 separates JSON syntax from semantic field validation. Preserve every
+valid number token without rounding or coercion, including fractional/exponent
+tokens and integers outside int64. Integer-only fields require an integer lexical
+token in range. Reject malformed JSON, invalid Unicode, duplicate decoded keys
+at any depth, unknown top-level/lease keys and invalid protocol/session/lease
+before accepted. Missing or wrong-type semantic fields and invalid action options
+remain correlated errors after accepted. Keep lease longVersionCode a canonical
+positive decimal string in 1..9223372036854775807. Entry permits at most 240 UTF-8
+bytes and rejects absolute/drive prefixes, colon, backslash, ASCII controls,
+DEL, empty/dot/dotdot segments and links.
+
+Next owns the complete private project snapshot and its 32 MiB decoded input,
+4096 regular file, 64 component and 240 UTF-8 path-byte limits. The snapshot
+includes unsaved content and local dependencies, excludes external workspace
+references and remains leased until actual process and stream cleanup. SDK assets
+have their own verified lease. These host limits add no request/capability fields
+and do not alter OHOS limits. The driver retains confined no-follow descriptor
+validation and search-only ancestor traversal. No hostile same-UID isolation is
+claimed. Amendment 1's OHOS, capability, runtime and release records remain in force.
 
 The Next-owned reusable Android gate interface is specified in amendment 1;
 its immutable green implementation is pending, as is the Core receiver revision.

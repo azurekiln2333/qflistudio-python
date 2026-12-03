@@ -1,8 +1,10 @@
 # Python cross-app toolchains
 
 User-approved on December 2, 2026. This follows the completed product rollout.
-The immutable Next contract is `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c`,
+The current immutable Next contract is amendment 2,
+`9e74ae678acf87573700161c38bc83e4aa09334f`,
 `.trellis/tasks/12-02-cross-app-toolchains/design.md`. Its schema is authoritative.
+The original approval used `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c`.
 
 Users run Python projects from QFLIStudio through an installed toolchain package,
 with finite input, program arguments, separate output streams and explicit stop.
