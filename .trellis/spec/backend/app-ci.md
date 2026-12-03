@@ -198,6 +198,12 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
 
 ### Contracts
 
+- Install and select Android build-tools 35.0.0 explicitly for ordinary-app and
+  extension inspection. Use its apksigner, aapt2, zipalign and apksigner.jar with
+  JDK 17; selecting the latest installed directory is not an immutable tool
+  choice. ANDROID_HOME and ANDROID_SDK_ROOT must resolve to one SDK. This is
+  the accepted release classifier's tool prerequisite, not classifier execution
+  or a contract payload-inventory receipt.
 - Build the ordinary app first. Extract `lib/<abi>/libqfli_py.so` from that
   same-run APK for `arm64-v8a` and `x86_64`. Import those bytes through
   `QFLI_PY_RUNTIME_LIBRARY`; never rebuild or strip the extracted runtime.
