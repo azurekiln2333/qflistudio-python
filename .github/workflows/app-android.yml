@@ -343,6 +343,14 @@ jobs:
             --stage "$QFLI_TOOLCHAIN_STAGE" --apk "$package" --app-apk "$APK_PATH" \
             --capabilities toolchain/capabilities.json --readelf "$readelf" \
             --aapt2 "$build_tools/aapt2" --zipalign "$build_tools/zipalign"
+          python3 -B tool/ci/apk_zip_profile.py \
+            --apk "$package" \
+            --output "$QFLI_CI_LOG_DIR/toolchain-apk-zip-profile.json"
+          if [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF:-}" = refs/heads/main ]; then
+            python3 -B tool/ci/fetch_public_classifier.py \
+              --output-dir "$RUNNER_TEMP/qfli-public-classifier-source" \
+              --metadata "$QFLI_CI_LOG_DIR/public-classifier-source.json"
+          fi
           python3 -B tool/ci/toolchain_package.py diagnostics \
             --stage "$QFLI_TOOLCHAIN_STAGE" --diagnostic-root "$diagnostics"
 

@@ -56,12 +56,10 @@ permits guessed exclusions. CLI errors return nonzero. Keep JSON outputs at a
 separate runner-temp path: the CLI does not reject output paths that alias its
 APK inputs.
 
-Future Python workflow mapping (source anchors at
-`6c23d4fe5f9b542a2ba48ff817b444e8e685d38c`, not implemented here):
-`.github/workflows/app-android.yml:303–310` copies the candidate APK to runner
-staging and calls `toolchain_package.py inspect`. Release source transport is
-not approved yet. Once owner-approved transport arrives, the CLI alone still
-cannot generate canonical contract records. First use the separately reviewed
+Python's workflow copies the candidate APK to runner staging and calls
+`toolchain_package.py inspect`. Public source transport is now approved at the
+immutable receipt below. The CLI alone still cannot generate canonical contract
+records. First use the separately reviewed
 adapter to validate actual-ZIP safety, member type, regular-file membership and
 canonical name-to-path mapping. Then connect the accepted CLI classification to
 that adapter and inspect the same staged APK; do not reinterpret raw CLI JSON or
@@ -76,17 +74,60 @@ against the exact before/after files; separately validate its result through the
 adapter. Do not set internal `--aligned-intermediate` from the app workflow.
 Do not add broader metadata exclusions.
 
-The private release repository is ID `1479726844`. The Python secret-name
-inventory is empty (`[]`), and the owner reports no approved source transport.
-Do not assume `github.token` grants access or publish private files. The owner
-`w82` is coordinating transport; the official receipt records these limits.
-The source blobs and public CLI remain accepted, but APK canonical inventory
-integration stays blocked on source transport, the ZIP safety/type and
-regular-member adapter, and the canonical name-to-path mapping acceptance. The
-classifier acceptance does not change Core/Next pins or the frozen Next
-amendment-3 contract at `2ceb001003b4185b01544242116bb7fb0d07e1e4`. Those
-integrations remain pending. This receipt adds no code, workflow, provenance or
-release-eligibility claim.
+The private release repository is ID `1479726844`. Its earlier transport gap
+is superseded by the approved public two-file source pin below; no private
+repository credential is required. APK canonical inventory integration remains
+blocked on the ZIP safety/type and regular-member adapter and canonical
+name-to-path mapping acceptance. Classifier transport does not supply Core/Next
+implementation pins or amend the protocol. The current contract is amendment 5
+at `67b384e0be946af43796852ceb920f15ee0b5c42`. Those integration gates remain open.
+
+## Adapter review and approved transport — 2026-12-04
+
+Release review commit `ddc8f3941921f8f45d4c0d84f5d2c987a551ca3c`, path
+`.trellis/tasks/12-02-toolchain-signing/research/classifier-canonical-adapter-proposal.md`,
+reviews Next draft `610bb3a282fc2e1d5c23238952e9a16a490eca62` without a
+source-level join blocker. Canonical adaptation is not adopted. The independent
+actual-ZIP safety/type scan, exact same-APK join with fresh classifier output,
+synthetic negatives and real AGP/zipalign/apksigner compatibility remain required.
+Explicit structural directories can be removed only after that independent
+validation; zero-byte regular members remain payload. Preserve distinct case and
+Unicode spellings. This proposal does not authorize filtering raw CLI records.
+
+The approved public transport is recorded at release receipt
+`e0c0a6df8ae179d497943aab9cf7881677101232`, with public source repository
+`azurekiln2333/qflistudio-signing-tools` and immutable main
+`a41ff44c81426da2fd8f0ace5d152984e6bbad8c`. It permits only the two pinned
+execution files. Python fetches the public Contents API pair on a trusted
+`refs/heads/main` push, then verifies repository/owner IDs, commit SHA, Git blob
+SHA-1, byte size and SHA-256 before writing mode0600 files under runner temp.
+It writes transport metadata to the existing evidence directory and never
+uploads the source files. The classifier remains a CLI dependency only. The
+canonical adapter, signed compatibility and release gates remain separate.
+The two accepted files retain the release implementation bytes:
+
+| Public path | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `scripts/android_signing.py` | 32241 | `0676d17520a6b9bb292baaf865cc42d60fea7dacdf5f37dd46ff6903d88de595` |
+| `scripts/VerifiedJarMetadata.java` | 7273 | `dfcac1891adde25a6fadcbe26e27863fa3f9429cba325132d7aaf790336ec037` |
+
+The public repository ID is `1482418527`, with owner ID `43383580`. The durable
+transport receipt is `.trellis/tasks/12-02-toolchain-signing/research/public-classifier-transport-receipt.md`
+at the release commit above. Documentation main
+`faa8f501992469467b38a23f7a8d6203f7db71a2` passed run `47213773775`, attempt 1,
+all three jobs, 186 tests and real signer fixtures against fetched public bytes.
+These are release-owned transport results. Python's mocked transport tests and
+actual main-push acquisition require their own exact-source hosted results.
+The workflow currently acquires source only; it does not invoke the classifier.
+
+Python now adds a bounded diagnostic profile of the real unsigned AGP toolchain
+APK, after existing package inspection in the same job. It records raw ZIP
+central/local metadata and retains every entry by ordinal, bound to an unchanged
+full-APK SHA256. The JSON goes into the existing `app-android-evidence` upload;
+the APK stays in runner-temporary diagnostic staging. Synthetic helper tests and
+the actual hosted profile are separate evidence. The profile does not classify
+signature members, decompress payloads or produce `apk-entry-inventory/1`.
+Signed compatibility, canonical-adapter acceptance and publication remain open.
 
 ## Historical pre-acceptance source mapping
 

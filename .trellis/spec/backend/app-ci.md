@@ -190,6 +190,8 @@ toolchain_package.py stage --app-apk APK --stdlib DIR --capabilities JSON --stag
 toolchain_package.py prepare --stage DIR --capabilities JSON --driver-root DIR
 toolchain_package.py inspect --stage DIR --apk APK --app-apk SOURCE_APK --capabilities JSON --readelf TOOL --aapt2 TOOL --zipalign TOOL
 toolchain_package.py diagnostics --stage DIR --diagnostic-root DIR
+apk_zip_profile.py --apk APK --output JSON
+fetch_public_classifier.py --output-dir DIR --metadata JSON
 ```
 
 Run with `python3 -B` on the hosted runner. Gradle `:toolchain:assembleRelease`
@@ -244,6 +246,22 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
   candidate, gate and unchanged-member promotion are wired. Diagnostics set
   `releaseEligible=false`, `publication=blocked` and write
   `DIAGNOSTIC-SHA256SUMS`; these are not contract provenance or a release gate.
+- Observe the inspected toolchain APK's raw central-directory and local-header
+  metadata with `apk_zip_profile.py`. Retain entry order, duplicates, explicit
+  directories and all META-INF members. Bind the observations to unchanged
+  full-APK bytes. This bounded classic-ZIP profile performs no decompression,
+  signature classification or canonical payload-inventory acceptance.
+  Write its JSON under `QFLI_CI_LOG_DIR`, outside the strict diagnostic staging
+  root, for the existing `app-android-evidence` upload. Keep the APK itself in
+  runner-temporary storage. A profile is format evidence only; adoption of the
+  canonical adapter and real signed-APK compatibility require separate review.
+- On a trusted main push, acquire the two public classifier files at
+  `a41ff44c81426da2fd8f0ace5d152984e6bbad8c` from the public GitHub API.
+  Verify repository/owner IDs, commit endpoint, path, blob SHA-1, byte size and
+  SHA-256 before writing either source. Use exclusive creation, enforce mode0600
+  on POSIX, keep sources under runner temp and put metadata in the evidence
+  directory outside the source directory. No credentials or source upload.
+  Source acquisition does not execute the CLI or adopt canonical inventory.
 
 ### Validation & Error Matrix
 
@@ -271,6 +289,16 @@ lease layout, member tampering, ELF constraints, typed/literal booleans,
 exact namespace identity and scoped aliases, normalized attribute duplicates,
 node-local metadata, forbidden components, bounded manifest diagnostics and
 diagnostic receipt separation.
+Run `apk_zip_profile_test.py` through the same hosted discovery on both hosts.
+Use independently constructed ZIP records to verify raw local/central fields,
+padding, duplicate and directory preservation, truncation and resource bounds,
+input immutability and output alias rejection. The actual AGP-produced APK
+profile supplies observations that synthetic records cannot establish.
+Run `fetch_public_classifier_test.py` through the same discovery on both hosts.
+Mock the actual repository root, `/commits/<sha>` and Contents URLs. Include
+the required commit `url`; its optional `repository` is absent in the real
+response. Compute fixture Git blob hashes independently. Exercise wrong
+identity, response bounds, source tampering, exclusive output and rollback.
 Execute all four frozen primitive vectors from
 `tool/ci/fixtures/capability-canonical-vectors.json`, comparing actual canonical
 bytes, authored strings, length, hex and SHA-256. Exercise rejection through the
