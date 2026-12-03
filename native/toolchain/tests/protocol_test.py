@@ -545,13 +545,75 @@ class ProtocolTests(unittest.TestCase):
                     self.assertEqual(frames[-1]["event"], "done")
 
     def test_entry_utf8_byte_limit_and_prohibited_paths(self):
-        for valid_entry in ("a" * 237 + ".py", "é" * 118 + "x.py"):
-            self.source("print('entry-ok')\n", valid_entry)
-            self.request["entry"] = valid_entry
-            process, frames = self.invoke()
-            self.assertEqual(process.returncode, 0)
-            self.assertEqual(self.text(frames), "entry-ok\n")
-            self.assertEqual(len(valid_entry.encode("utf-8")), 240)
+        for number, valid_entry in enumerate(("a" * 237 + ".py", "é" * 118 + "x.py")):
+            with self.subTest(entry=valid_entry, action="run"):
+                path = self.source("import sys\nopen('sentinel','w').close()\n"
+                                   "print(sys.argv[0])\nprint(__file__)\n"
+                                   "print('entry-ok')\nsys.stderr.write('entry-stderr\\n')\n",
+                                   valid_entry)
+                canonical_source = str(path.resolve())
+                self.assertEqual(len(valid_entry.encode("utf-8")), 240)
+                self.assertGreater(len(canonical_source.encode("utf-8")), 255)
+                self.request.update(action="run", entry=valid_entry)
+                process, frames = self.invoke()
+                context = "frames=%r; stderr=%r" % (frames, process.stderr)
+                self.assertEqual(process.returncode, 0, context)
+                self.assertEqual(self.text(frames),
+                                 f"{canonical_source}\n{canonical_source}\nentry-ok\n",
+                                 context)
+                self.assertEqual(self.text(frames, "stderr"), "entry-stderr\n", context)
+                self.assertEqual(process.stderr, b"", context)
+                self.assertEqual(frames[-1]["event"], "done")
+                self.assertTrue((self.project / "sentinel").is_file())
+                (self.project / "sentinel").unlink()
+
+            for action in ("analyze", "compile"):
+                with self.subTest(entry=valid_entry, action=action):
+                    self.request["action"] = action
+                    process, frames = self.invoke()
+                    context = "frames=%r; stderr=%r" % (frames, process.stderr)
+                    self.assertEqual(process.returncode, 0, context)
+                    self.assertEqual(self.text(frames), "", context)
+                    self.assertEqual(self.text(frames, "stderr"), "", context)
+                    self.assertEqual(process.stderr, b"", context)
+                    self.assertEqual(frames[-1]["event"], "done")
+                    self.assertFalse((self.project / "sentinel").exists())
+                    if action == "analyze":
+                        self.assertFalse(list(self.output.iterdir()))
+                        continue
+
+                    artifacts = [frame["artifact"] for frame in frames
+                                 if frame["event"] == "artifact"]
+                    self.assertEqual(len(artifacts), 1)
+                    artifact = artifacts[0]
+                    bytecode = self.output / "program.mpy"
+                    data = bytecode.read_bytes()
+                    self.assertEqual(data[:len(MPY_HEADER)], MPY_HEADER)
+                    self.assertEqual(artifact["size"], len(data))
+                    self.assertEqual(artifact["sha256"], hashlib.sha256(data).hexdigest())
+                    compiled_entry = ("b" * 236 + ".mpy" if number == 0
+                                     else "é" * 118 + ".mpy")
+                    self.assertEqual(len(compiled_entry.encode("utf-8")), 240)
+                    compiled_path = self.project / compiled_entry
+                    shutil.copyfile(bytecode, compiled_path)
+                    path.unlink()
+                    self.request.update(action="run", entry=compiled_entry)
+                    with self.subTest(entry=valid_entry, action="run-source-free-mpy"):
+                        process, frames = self.invoke()
+                        canonical_bytecode = str(compiled_path.resolve())
+                        self.assertGreater(len(canonical_bytecode.encode("utf-8")), 255)
+                        context = "frames=%r; stderr=%r" % (frames, process.stderr)
+                        self.assertEqual(process.returncode, 0, context)
+                        self.assertEqual(self.text(frames),
+                                         f"{canonical_bytecode}\n{canonical_bytecode}\nentry-ok\n",
+                                         context)
+                        self.assertEqual(self.text(frames, "stderr"), "entry-stderr\n", context)
+                        self.assertEqual(process.stderr, b"", context)
+                        self.assertEqual(frames[-1]["event"], "done")
+                        self.assertTrue((self.project / "sentinel").is_file())
+                    (self.project / "sentinel").unlink()
+                    compiled_path.unlink()
+                    bytecode.unlink()
 
         # 241-byte names fit NAME_MAX, so the fixtures exist as readable files
         # and rejection can only come from the entry byte limit.
@@ -582,6 +644,40 @@ class ProtocolTests(unittest.TestCase):
         for entry in too_long_entries + creatable_invalid:
             self.assertTrue((self.project / entry).is_file(), "fixture must outlive rejection")
         self.assertFalse((self.project / "sentinel").exists())
+
+    def test_supported_but_noncompiled_abi_is_untrusted(self):
+        self.source("open('sentinel','w').close()")
+        request = copy.deepcopy(self.request)
+        request["lease"]["abi"] = (
+            "x86_64" if self.lease["abi"] == "arm64-v8a" else "arm64-v8a")
+        self.assertIn(request["lease"]["abi"], ("arm64-v8a", "x86_64"))
+        self.assertNotEqual(request["lease"]["abi"], self.lease["abi"])
+        self.assertEqual(self.rejected(request), [])
+        self.assertFalse(list(self.output.iterdir()))
+        self.assertFalse((self.project / "sentinel").exists())
+
+    def test_escaped_nul_entry_and_argv_are_correlated_semantic_errors(self):
+        self.source("open('sentinel','w').close()")
+        for field in ("protocol", "sessionId", "lease"):
+            request = copy.deepcopy(self.request)
+            if field == "lease":
+                request[field]["packageName"] += "\x00"
+            else:
+                request[field] += "\x00"
+            with self.subTest(preaccept_field=field):
+                self.assertEqual(self.rejected(request), [])
+                self.assertFalse(list(self.output.iterdir()))
+                self.assertFalse((self.project / "sentinel").exists())
+        for field, value in (("entry", "main.py\x00"), ("argv", ["bad\x00arg"])):
+            request = copy.deepcopy(self.request)
+            request[field] = value
+            with self.subTest(field=field):
+                frames = self.rejected(request)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertEqual(frames[-1]["exitCode"], 1)
+                self.assertFalse(list(self.output.iterdir()))
+                self.assertFalse((self.project / "sentinel").exists())
 
     def test_lease_shapes_exact_package_and_abi(self):
         for key, value in [("packageName", "com.azurekiln.qfli.pyflow"),

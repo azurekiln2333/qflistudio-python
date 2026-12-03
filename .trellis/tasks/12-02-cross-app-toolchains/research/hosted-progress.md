@@ -203,6 +203,15 @@ both the strict loader and canonicalizer. Five hosted test methods cover the
 four exact canonical vectors, seven normative rejects, invalid UTF-8, nested
 surrogate keys/values and queryModes on each Python action. Source review passed;
 runtime execution remains pending on the new head.
+The protocol corpus now contains 32 methods. Its entry-boundary case executes
+exact 240-byte ASCII and UTF-8 paths whose canonical absolute names exceed 255
+bytes, checks full argv0/__file__ output, analyzes and compiles without source
+effects, and reruns hashed/header-checked bytecode after removing source. The
+bytecode entry also has a 240-byte name. Return-code assertions include emitted
+frames and raw stderr. The 241-byte and prohibited-path fixtures stay intact.
+Additional cases distinguish compiled-ABI mismatch and NUL correlation/lease
+preaccept failures from correlated semantic NUL entry/argv errors. New exact-head
+hosted validation remains required; no local runtime checks ran.
 
 ## External integration gates
 
