@@ -213,6 +213,50 @@ Additional cases distinguish compiled-ABI mismatch and NUL correlation/lease
 preaccept failures from correlated semantic NUL entry/argv errors. New exact-head
 hosted validation remains required; no local runtime checks ran.
 
+## Amendment 3 component acceptance
+
+Commit `e22e3593ecb373906eb3f8f9e57819c0f808ba77` passed all nine
+pull-request workflows on December 3, 2026:
+
+| Workflow | Run ID | Result |
+| --- | --- | --- |
+| App hosted checks | 47045582557 | success |
+| Native Android | 47045582479 | success |
+| Native Apple | 47045582571 | success |
+| Native OHOS | 47045582497 | success |
+| App Android | 47045582518 | success |
+| App OHOS | 47045582550 | success |
+| App Apple | 47045582548 | success |
+| App Linux | 47045582502 | success |
+| App Windows | 47045582541 | success |
+
+Hosted Linux job `144044409954` passed all 32 protocol methods in 4.459 seconds
+at `2026-12-03T06:05:08Z`. The full 240-byte source/bytecode path case passed,
+including argv0/__file__, compile without side effects and source-free rerun.
+The compiled-ABI and semantic/correlation-NUL cases passed. Both hosts passed
+72 packaging/helper, 30 debugger, 38 real-VM/audit and four source-overlay tests.
+The four frozen canonical byte/digest vectors and all rejection vectors passed.
+Native Apple passed the 30 macOS debugger cases in 1.204 seconds, including
+the ready/release queued-stop fixture at `2026-12-03T06:30:28Z`.
+
+Android inspection at `2026-12-03T06:06:54Z` reports unchanged app runtime bytes,
+two ABI inventories, true PIE, 16 KiB ELF/ZIP alignment and pure manifest.
+The uploaded ordinary app artifact digest is
+`6a46a624e35df8996fc3a98399f9d5de0ab100e91f7ec37eb26e71dc5dda4f5f`;
+the inspection-evidence artifact digest is
+`68f35684b55c857f530b990616b5d12031f5fd5b75f38eb6ddac897136b5a145`.
+These are upload artifact digests, not final toolchain APK hashes. The toolchain
+APK stayed in runner diagnostic staging. No candidate/gate/promotion or final
+toolchain upload was emitted. Existing unsigned/debug/ad-hoc signing limits
+remain; component success does not supply Next-UID or release acceptance.
+
+PR 3 stays draft while external integrations are incomplete. Core S3 and Next
+runtime parser/snapshot source-review receipts are not yet delivered. Their
+green implementation, UID gate, uploader and verifier pins remain pending.
+Release classifier candidate `ae33c9aafb9aa23e2a07bbbb63ec3dd7adae08da` was read
+only for future API mapping. Its accepted public API and green negative-test
+receipt must arrive from the release owner before Python adopts it.
+
 ## External integration gates
 
 - Contract: Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, revision 1 amendment 3.
