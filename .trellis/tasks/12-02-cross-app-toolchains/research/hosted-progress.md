@@ -270,7 +270,13 @@ and adjacent Java source are required for v1 metadata classification. The
 inventory is payload evidence, not signer identity or device acceptance. The
 private release repository ID is `1479726844`; Python secrets are `[]`, and no
 approved transport exists. Do not assume `github.token` access or publish
-private files. The durable receipt will record these limits.
+private files. The official receipt at release
+`98ebe86568be3e99476e64060d5a5e8abf1b1217`,
+`.trellis/tasks/12-02-toolchain-signing/research/classifier-accepted-api.md`
+(blob `956f916f1ded48b20a14929fe6d071b06ac1d9f7`), records these limits.
+Root read its exact Git object. It identifies 171 passing tests in both runs,
+separates mocked malformed/forged cases from real signed fixtures, and grants
+neither public source redistribution nor a hosted private checkout.
 
 PR 3 stays draft in the Python task while external integrations remain incomplete.
 Core S3 and Next runtime parser/snapshot source-review receipts are not yet
@@ -291,8 +297,8 @@ remain pending.
   diagnostic-only until separately reviewed actual-ZIP safety, member-type and
   regular-file validation plus canonical name-to-path mapping are accepted. The
   private source has no approved transport; the secret-name inventory is `[]`.
-  Do not assume `github.token` access or publish private source. The durable
-  owner receipt will record these limits. Arbitrary META-INF exclusion remains
+  Do not assume `github.token` access or publish private source. The official
+  receipt at `98ebe865` records these limits. Arbitrary META-INF exclusion remains
   forbidden. Main-only producer provenance remains required; component PR
   evidence does not establish release eligibility. See `release-integration-boundary.md`.
 

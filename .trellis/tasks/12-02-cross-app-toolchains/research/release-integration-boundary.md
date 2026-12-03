@@ -11,7 +11,16 @@ Release owner delivery is accepted at immutable release main commit
 `sdk-tools`, `acquisition-smoke` and `lint-and-tests` at that exact SHA. PR 3
 run `47042094440`, attempt 1, passed all three checks at head
 `cb00cf1d1fb2e5e3b5f0d34662ba454d369d6fad`; the PR merged as main commit above.
-The classifier source and result were reviewed through GitHub API.
+The classifier source and result were reviewed through GitHub API. The official
+receipt is now committed at release
+`98ebe86568be3e99476e64060d5a5e8abf1b1217`, path
+`.trellis/tasks/12-02-toolchain-signing/research/classifier-accepted-api.md`,
+blob `956f916f1ded48b20a14929fe6d071b06ac1d9f7`. Root read that exact Git object.
+It records 171 passing tests in both runs and separates forged/malformed mocked
+unit cases from real API-23 signed fixtures. Real fixtures retain ignored,
+mixed-case and lowercase metadata, reject added/removed metadata, and reject
+same-name byte changes for lowercase/mixed-case members. The receipt does not
+authorize public source redistribution or hosted access to the private repo.
 
 The supported surface is CLI only. Do not import or call private Python helpers.
 
@@ -70,7 +79,7 @@ Do not add broader metadata exclusions.
 The private release repository is ID `1479726844`. The Python secret-name
 inventory is empty (`[]`), and the owner reports no approved source transport.
 Do not assume `github.token` grants access or publish private files. The owner
-`w82` has been asked; a durable receipt will record these classifier limits.
+`w82` is coordinating transport; the official receipt records these limits.
 The source blobs and public CLI remain accepted, but APK canonical inventory
 integration stays blocked on source transport, the ZIP safety/type and
 regular-member adapter, and the canonical name-to-path mapping acceptance. The
