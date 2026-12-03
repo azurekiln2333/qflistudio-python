@@ -62,9 +62,22 @@ def load_json(path: Path) -> object:
         )
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         fail(f"cannot read strict UTF-8 JSON {path}: {error}")
+    if _contains_invalid_unicode(value):
+        fail(f"JSON values contain an unpaired surrogate: {path}")
     if _contains_nul(value):
         fail(f"JSON values contain a NUL character: {path}")
     return value
+
+
+def _contains_invalid_unicode(value: object) -> bool:
+    if isinstance(value, str):
+        return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
+    if isinstance(value, list):
+        return any(_contains_invalid_unicode(item) for item in value)
+    if isinstance(value, dict):
+        return any(_contains_invalid_unicode(key) or _contains_invalid_unicode(item)
+                   for key, item in value.items())
+    return False
 
 
 def _contains_nul(value: object) -> bool:
@@ -79,6 +92,8 @@ def _contains_nul(value: object) -> bool:
 
 
 def canonical_json(value: object) -> bytes:
+    if _contains_invalid_unicode(value):
+        fail("canonical JSON values contain an unpaired surrogate")
     if _contains_nul(value):
         fail("canonical JSON values contain a NUL character")
     try:

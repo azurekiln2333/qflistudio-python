@@ -198,6 +198,11 @@ Python retains three nonquery actions and rejects queryModes on each. Focused
 protocol cases prove compiled-ABI mismatch before accepted and escaped semantic
 NUL after accepted. Amendment 2's parser/snapshot rules remain in force.
 Implementation and new hosted evidence are tracked separately from the freeze.
+The packaging helper now rejects decoded surrogate code points recursively in
+both the strict loader and canonicalizer. Five hosted test methods cover the
+four exact canonical vectors, seven normative rejects, invalid UTF-8, nested
+surrogate keys/values and queryModes on each Python action. Source review passed;
+runtime execution remains pending on the new head.
 
 ## External integration gates
 

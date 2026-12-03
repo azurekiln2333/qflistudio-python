@@ -450,6 +450,77 @@ class ToolchainPackageTests(unittest.TestCase):
                     })())
                 self.assertFalse((diagnostic_root / "toolchain-diagnostics.json").exists())
 
+    def test_capability_canonical_vectors_match_exact_utf8_bytes_and_digest(self):
+        vectors_path = MODULE_PATH.with_name("fixtures") / "capability-canonical-vectors.json"
+        vectors = package.load_json(vectors_path)
+        self.assertEqual(vectors["fixture"], "qfli-capability-canonical-strings/1")
+        self.assertEqual(len(vectors["valid"]), 4)
+        for vector in vectors["valid"]:
+            with self.subTest(vector=vector["id"]):
+                source = self.root / (vector["id"] + ".json")
+                source.write_text(vector["inputJson"], encoding="utf-8")
+                value = package.load_json(source)
+                canonical = package.canonical_json(value)
+                self.assertEqual(canonical, vector["canonical"].encode("utf-8"))
+                self.assertEqual(len(canonical), vector["byteLength"])
+                self.assertEqual(canonical.hex(), vector["utf8Hex"])
+                self.assertEqual(package.sha256(canonical), vector["sha256"])
+                self.assertNotIn(b"\xef\xbb\xbf", canonical[:3])
+                self.assertFalse(canonical.endswith(b"\n"))
+
+    def test_capability_canonical_vectors_reject_strict_loader_inputs(self):
+        vectors_path = MODULE_PATH.with_name("fixtures") / "capability-canonical-vectors.json"
+        vectors = package.load_json(vectors_path)
+        self.assertEqual(len(vectors["reject"]), 7)
+        for vector in vectors["reject"]:
+            with self.subTest(vector=vector["id"]):
+                source = self.root / (vector["id"] + ".json")
+                source.write_text(vector["inputJson"], encoding="utf-8")
+                with self.assertRaises(package.PackageError):
+                    package.load_json(source)
+
+    def test_json_loader_rejects_invalid_utf8_and_nested_lone_surrogates(self):
+        source = self.root / "invalid-unicode.json"
+        source.write_bytes(b'{"value":"\xff"}')
+        with self.assertRaises(package.PackageError):
+            package.load_json(source)
+        for label, text in (
+            ("nested-high-key", r'{"nested":[{"\ud800":"value"}]}'),
+            ("nested-low-key", r'{"nested":[{"\udc00":"value"}]}'),
+            ("nested-high-value", r'{"nested":[{"key":"\ud800"}]}'),
+            ("nested-low-value", r'{"nested":[{"key":"\udc00"}]}'),
+        ):
+            with self.subTest(case=label):
+                source.write_text(text, encoding="utf-8")
+                with self.assertRaisesRegex(package.PackageError, "unpaired surrogate"):
+                    package.load_json(source)
+
+    def test_canonical_json_rejects_nested_lone_surrogate_keys_and_values(self):
+        for label, value in (
+            ("nested-high-key", {"nested": [{"bad\ud800": "value"}]}),
+            ("nested-low-key", {"nested": [{"bad\udc00": "value"}]}),
+            ("nested-high-value", {"nested": [{"key": "bad\ud800"}]}),
+            ("nested-low-value", {"nested": [{"key": "bad\udc00"}]}),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaisesRegex(package.PackageError, "unpaired surrogate"):
+                    package.canonical_json(value)
+
+    def test_nonquery_actions_reject_query_modes(self):
+        value = json.loads(self.capabilities.read_text(encoding="utf-8"))
+        actions = value["platforms"]["android"]["actions"]
+        self.assertEqual([action["action"] for action in actions], ["run", "analyze", "compile"])
+        for action in actions:
+            candidate = copy.deepcopy(value)
+            descriptor = next(item for item in candidate["platforms"]["android"]["actions"]
+                              if item["action"] == action["action"])
+            descriptor["queryModes"] = ["statement"]
+            path = self.root / (action["action"] + "-query-modes.json")
+            path.write_text(json.dumps(candidate, ensure_ascii=False), encoding="utf-8")
+            with self.subTest(action=action["action"]):
+                with self.assertRaises(package.PackageError):
+                    package.validate_capabilities(path)
+
     def test_capability_schema_rejects_unknown_revision_or_fields(self):
         value = json.loads(self.capabilities.read_text(encoding="utf-8"))
         for change in (
