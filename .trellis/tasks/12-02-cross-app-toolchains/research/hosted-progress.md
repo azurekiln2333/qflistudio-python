@@ -178,6 +178,11 @@ traces the absolute entry name to `qstr_from_str`, whose default one-byte length
 field rejects strings of 256 bytes or more. The protocol's 240-byte relative
 entry is longer after adding the canonical project root. The follow-up retains
 the entry limit and full absolute path, and requires new hosted evidence.
+Both the maintained and compiled embedding port now set
+`MICROPY_QSTR_BYTES_IN_LEN=2`. The headers have identical bytes. Generated QDEF
+entries store numeric lengths selected through `qstr_len_t`; persistent-code
+serialization stores qstr lengths as variable-length integers. The port change
+does not require changed qstr IDs, a .mpy header version or a C ABI change.
 Next owns the private complete snapshot; amendment 2 changes no OHOS,
 capability or release record schemas.
 
@@ -197,11 +202,12 @@ Implementation and new hosted evidence are tracked separately from the freeze.
 ## External integration gates
 
 - Contract: Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, revision 1 amendment 3.
-- Core S3: owner confirms no implementation candidate/API/green run yet.
+- Core S3: source is under implementation; reviewed API and green pin pending.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
-- Payload inventory: Next confirms the exact signature-member classifier and
-  negative vectors are not frozen. Implement only after that owner delivery;
+- Payload inventory: release owner candidate `ae33c9a` in its PR 3 awaits hosted
+  negatives. The classifier has no accepted green implementation receipt yet.
+  Implement only after that owner delivery;
   arbitrary META-INF exclusion is forbidden. Main-only producer provenance is
   unchanged. Component PR validation precedes merge, release eligibility does
   not. See `release-integration-boundary.md` for the source-backed mapping.

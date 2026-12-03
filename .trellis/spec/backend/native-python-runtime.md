@@ -166,6 +166,14 @@ reach semantic validation and fail after accepted. Correlation/lease strings
 with NUL fail before accepted. Keep the capability-document NUL ban separate.
 Entry paths have a 240 UTF-8 byte limit and reject absolute/drive prefixes,
 colon, backslash, U+0000..U+001F, U+007F, empty/dot/dotdot segments and links.
+The compiler interns the full canonical entry path as its source name. Set
+`MICROPY_QSTR_BYTES_IN_LEN=2` in both the maintained and tracked embedding port
+headers: the project root plus a valid 240-byte entry exceeds the upstream
+one-byte length limit. Preserve absolute argv0, __file__ and traceback names.
+The generated QDEF tables store numeric lengths, and persistent-code qstr
+lengths use variable-length integers; widening the in-memory length type does
+not change the .mpy version or C bridge ABI. Rebuild the common app runtime;
+drivers continue importing its exact final APK bytes.
 
 Next owns the complete private project snapshot, including unsaved source and
 relative dependencies, and its 32 MiB/4096-file/64-component ceilings. The driver

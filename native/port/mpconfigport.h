@@ -58,6 +58,9 @@ typedef intptr_t ssize_t;
 #define MICROPY_ENABLE_COMPILER (1)
 #define MICROPY_ENABLE_GC       (1)
 
+/* Canonical entry paths include the project root and can exceed 255 bytes. */
+#define MICROPY_QSTR_BYTES_IN_LEN (2)
+
 #define MICROPY_PERSISTENT_CODE_LOAD (1)
 #define MICROPY_PERSISTENT_CODE_SAVE (1)
 #define MICROPY_PY_SYS_SETTRACE (1)
