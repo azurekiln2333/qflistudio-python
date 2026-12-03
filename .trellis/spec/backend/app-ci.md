@@ -209,6 +209,13 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
   metadata. The lease contains `capabilities.json` and `stdlib/`, with exactly
   ten hash-verified modules and five declared metadata/license files. Keep
   `assetsRoot/stdlib` and every `source.assetPath` aligned. Inventory final bytes.
+- Canonical capability strings follow Next amendment 3 recursively: short JSON
+  escapes for U+0008/0009/000A/000C/000D and lowercase unicode escapes for other
+  permitted controls. Quote/backslash are escaped; slash, DEL, U+2028/U+2029 and
+  supplementary scalars remain literal UTF-8. Reject NUL, invalid Unicode,
+  decoded duplicate keys and fractional/exponent numbers. Sort keys by Unicode
+  scalar value, retain array order, perform no Unicode normalization, and emit
+  neither BOM nor final LF. Python nonquery descriptors forbid queryModes.
 - The pure module ID is `com.azurekiln.qfli.pyflow.toolchain`, minimum API 29.
   Disable generated BuildConfig and resource values, and enable release R8
   shrinking to remove unused generated resource classes. Javac `NO-SOURCE`
@@ -241,6 +248,8 @@ requires `qfliToolchainStage` as an absolute existing module directory plus
 | Wrong ELF machine, PIE/interpreter/dependency or 16 KiB alignment | Reject |
 | Wrong boolean type, metadata node, component or permission | Reject |
 | Missing green integration pins or promotion wiring | Retain diagnostic-only scope |
+| Canonical string bytes or scalar key order differ from frozen vectors | Reject conformance |
+| queryModes on run/analyze/compile | Reject the capability document |
 
 ### Good / Base / Bad Cases
 
@@ -256,6 +265,16 @@ lease layout, member tampering, ELF constraints, typed/literal booleans,
 exact namespace identity and scoped aliases, normalized attribute duplicates,
 node-local metadata, forbidden components, bounded manifest diagnostics and
 diagnostic receipt separation.
+Execute all four frozen primitive vectors from
+`tool/ci/fixtures/capability-canonical-vectors.json`, comparing actual canonical
+bytes, authored strings, length, hex and SHA-256. Exercise rejection through the
+strict loader and canonicalizer, including invalid UTF-8, lone surrogates, NUL,
+decoded duplicate keys and fraction/exponent tokens. The exact fixture source is
+Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, path
+`.trellis/tasks/12-02-cross-app-toolchains/research/capability-canonical-vectors.json`,
+Git blob `e08296014837f5095f462db3e62af126d8a6bb85`. These primitive objects are
+not capability documents. Test queryModes rejection on all three Python actions;
+do not introduce a SQL query implementation for a shared descriptor constraint.
 Real package inspection uses `llvm-readelf`, `aapt2` and `zipalign -c -P 16`.
 It does not establish Next-UID execution, signer-set equality or device behavior.
 

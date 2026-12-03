@@ -160,6 +160,10 @@ int64 conversion, then their field range. JSON `-0`, `1000.0`, `1e3` and integer
 outside int64 remain syntactically valid; timeout validation rejects them after
 accepted. Lease `longVersionCode` remains a string matching `[1-9][0-9]{0,18}`
 with value at most `9223372036854775807`. Zero and leading zeroes are invalid.
+The lease ABI must equal the actual compiled driver ABI; the other supported
+ABI still fails before accepted. Valid JSON escaped NUL in entry or argv must
+reach semantic validation and fail after accepted. Correlation/lease strings
+with NUL fail before accepted. Keep the capability-document NUL ban separate.
 Entry paths have a 240 UTF-8 byte limit and reject absolute/drive prefixes,
 colon, backslash, U+0000..U+001F, U+007F, empty/dot/dotdot segments and links.
 
@@ -311,6 +315,8 @@ window. Task evidence must identify the actual source and artifact tested.
 | Missing/wrong-type protocol/session/lease or invalid lease value | Same fixed preaccept rejection, no action side effect |
 | Trusted envelope with missing/wrong-type semantic field | Accepted with exact lease, then correlated bad_request |
 | Valid fractional/exponent/overflow timeout token | Accepted then bad_request, no numeric coercion |
+| Otherwise supported ABI differs from compiled driver | Fixed preaccept rejection, exit 2 |
+| Escaped NUL in entry/argv | Accepted then bad_request, no VM or artifact side effect |
 
 ## 5. Good / Base / Bad Cases
 
@@ -368,6 +374,9 @@ window. Task evidence must identify the actual source and artifact tested.
   for semantic failures, with no sentinel or artifact. Cover missing/type
   matrices, nested escaped duplicate keys, lease range endpoints and UTF-8 entry
   byte limits. Preserve the existing real VM, CLI, bytecode and cleanup corpus.
+- Explicitly test the other supported ABI, not only an unsupported ABI. Cover
+  escaped NUL in entry and argv with accepted/error correlation, plus NUL in a
+  correlation field with the fixed preaccept diagnostic.
 - Traverse absolute and relative directory components with
   `O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`. Android private paths have ancestors
   that permit search without directory reads. Keep regular-file I/O flags and

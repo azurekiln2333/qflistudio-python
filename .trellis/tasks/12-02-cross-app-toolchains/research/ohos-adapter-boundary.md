@@ -3,9 +3,9 @@
 ## Current contract status
 
 The source findings below retain their original frozen-contract line references.
-For implementation, use Next amendment 2 at
-`9e74ae678acf87573700161c38bc83e4aa09334f`, design blob
-`e791debc8f9518009ba3b412461cce8ca1244cae`. It preserves amendment 1's OHOS
+For implementation, use Next amendment 3 at
+`2ceb001003b4185b01544242116bb7fb0d07e1e4`, design blob
+`8117175f49c174d190b340e29d4851a4bc8dba34`. It preserves amendment 1's OHOS
 rules from `a22773e89f6a04bfcb3006342c10da84fd1217cb`: native Want boolean
 `stdinPresent`, exact generation/version/capability-digest scalars, authenticated
 busy admission and 900000 ms expiry-only output grants. Revision 1 has no grant

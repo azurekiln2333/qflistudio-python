@@ -16,8 +16,12 @@ isolated worktree and must preserve each other's changes.
    numeric tokens, distinguish structural rejection from semantic errors, enforce
    canonical positive int64 lease strings and 240-byte UTF-8 entry paths. Keep
    snapshot preparation/limits owned by Next and cover search-only ancestors.
+   Apply amendment 3 at 2ceb001003b4185b01544242116bb7fb0d07e1e4: prove compiled
+   ABI mismatch rejects before accepted and escaped semantic NUL rejects after it.
 3. Add pure universal Android packaging, exact producer/provenance, inventory and
    package inspection. Follow the frozen candidate/gate/promotion record schema.
+   Execute the four frozen canonical capability vectors on hosted runners and
+   reject queryModes on every Python nonquery action without adding query support.
    Bind direct same-run/attempt outputs and promote unchanged original bytes
    only after the actual pinned Next gate passes. Keep absent pins explicit.
 4. Pin Core's delivered green implementation, integrate its shared OHOS receiver

@@ -168,14 +168,35 @@ unknown envelope keys before accepted and enforces positive int64 lease strings.
 The existing entry byte/character checks remain intact. Primitive fixtures cover
 exact numeric tokens; the protocol corpus grows from 26 to 30 methods. It checks
 correlation, lease endpoints and real 240/241-byte and prohibited-name fixtures.
-Root and independent source reviews passed. Hosted validation of these bytes
-is pending; preceding green runs do not test this follow-up. Next owns the private
-complete snapshot; amendment 2 changes no OHOS, capability, runtime or release
-record schemas.
+Root and independent source reviews passed. Commit
+`ea805b4dbb3e2e0fad466486b53821e601405090` reached hosted PR run `47032563946`.
+Linux job `144000746807` passed the native build and primitive vectors, then
+failed one of 30 protocol tests: the valid 240-byte entry returned exit 1 at
+`protocol_test.py:552`. The log did not print its error frames. The other 29
+protocol tests passed; the Windows and workflow-check jobs passed. Source review
+traces the absolute entry name to `qstr_from_str`, whose default one-byte length
+field rejects strings of 256 bytes or more. The protocol's 240-byte relative
+entry is longer after adding the canonical project root. The follow-up retains
+the entry limit and full absolute path, and requires new hosted evidence.
+Next owns the private complete snapshot; amendment 2 changes no OHOS,
+capability or release record schemas.
+
+## Amendment 3 handoff
+
+Read exact Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, design blob
+`8117175f49c174d190b340e29d4851a4bc8dba34`, and its review receipt/delta.
+The normative canonical capability vectors are copied byte-for-byte into
+`tool/ci/fixtures/capability-canonical-vectors.json`: both source and copied Git
+blob are `e08296014837f5095f462db3e62af126d8a6bb85`. Hosted conformance tests
+check the four exact byte/length/hex/digest vectors and rejection inputs.
+Python retains three nonquery actions and rejects queryModes on each. Focused
+protocol cases prove compiled-ABI mismatch before accepted and escaped semantic
+NUL after accepted. Amendment 2's parser/snapshot rules remain in force.
+Implementation and new hosted evidence are tracked separately from the freeze.
 
 ## External integration gates
 
-- Contract: Next `9e74ae678acf87573700161c38bc83e4aa09334f`, revision 1 amendment 2.
+- Contract: Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, revision 1 amendment 3.
 - Core S3: owner confirms no implementation candidate/API/green run yet.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.

@@ -1,8 +1,9 @@
 # Python adapter design
 
-The Next revision-1 amendment-2 contract is frozen at
-`9e74ae678acf87573700161c38bc83e4aa09334f`. Its design blob is
-`e791debc8f9518009ba3b412461cce8ca1244cae`. Amendment 1 at
+The Next revision-1 amendment-3 contract is frozen at
+`2ceb001003b4185b01544242116bb7fb0d07e1e4`. Its design blob is
+`8117175f49c174d190b340e29d4851a4bc8dba34`. Amendment 2 at
+`9e74ae678acf87573700161c38bc83e4aa09334f`, amendment 1 at
 `a22773e89f6a04bfcb3006342c10da84fd1217cb` and the original freeze
 `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c` remain historical. This document selects local
 implementation boundaries; it does not amend wire fields or shared schemas.
@@ -79,6 +80,15 @@ Direct job outputs bind artifact IDs, archive/subject hashes, writer jobs and
 attempts. Real green Core, Next, upload-wrapper and verifier pins are required
 before publication; synthetic examples never supply implementation identities.
 
+Amendment 3 fixes canonical capability strings recursively, including keys.
+Use JSON short escapes for backspace/tab/LF/form-feed/CR, lowercase unicode
+escapes for other permitted controls, and literal UTF-8 for slash, DEL and other
+Unicode scalars. Reject NUL, invalid Unicode and decoded duplicate keys. Sort
+keys by Unicode scalar value, preserve array order and do not normalize Unicode.
+Hash bytes without BOM or final LF. The four normative vectors are copied
+unchanged from the frozen Next Git object into tool/ci/fixtures. Python's three
+nonquery action descriptors forbid queryModes. No query action is introduced.
+
 The hosted staging root is RUNNER_TEMP/qfli-toolchain. Extracted app runtimes go
 under runtime/<abi>, native/toolchain builds under native-build/<abi>, and final
 members go under module/jniLibs/<abi>. Generated assets and the Android manifest
@@ -137,6 +147,14 @@ have their own verified lease. These host limits add no request/capability field
 and do not alter OHOS limits. The driver retains confined no-follow descriptor
 validation and search-only ancestor traversal. No hostile same-UID isolation is
 claimed. Amendment 1's OHOS, capability, runtime and release records remain in force.
+
+Amendment 3 requires lease ABI equality with the running driver's compiled ABI
+before accepted. A different supported ABI is still an invalid lease. Escaped
+NUL in semantic entry/argv strings survives JSON parsing and receives accepted
+then bad_request. NUL in protocol/session/lease remains a preaccept failure.
+Capability strings retain their separate NUL ban. Preview HTTP ownership,
+preserved-binary acquisition and signature-member classification remain outside
+the frozen implementation scope.
 
 The Next-owned reusable Android gate interface is specified in amendment 1;
 its immutable green implementation is pending, as is the Core receiver revision.
