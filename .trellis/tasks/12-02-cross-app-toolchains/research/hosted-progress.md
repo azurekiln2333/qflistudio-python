@@ -250,12 +250,32 @@ APK stayed in runner diagnostic staging. No candidate/gate/promotion or final
 toolchain upload was emitted. Existing unsigned/debug/ad-hoc signing limits
 remain; component success does not supply Next-UID or release acceptance.
 
-PR 3 stays draft while external integrations are incomplete. Core S3 and Next
-runtime parser/snapshot source-review receipts are not yet delivered. Their
-green implementation, UID gate, uploader and verifier pins remain pending.
-Release classifier candidate `ae33c9aafb9aa23e2a07bbbb63ec3dd7adae08da` was read
-only for future API mapping. Its accepted public API and green negative-test
-receipt must arrive from the release owner before Python adopts it.
+A release classifier was accepted after this progress entry was drafted. Its
+accepted source and integration boundary appear in
+`release-integration-boundary.md`. The immutable release main revision is
+`3ae0f5b7648df0f3585cbdbb6fb2243b135383d2`; source blobs are
+`e67af3ffe94ace80e3a53cfe587f4355929f9ec0` and
+`9303eae8579e2c4beab91a93c64c49a9612d5e15`. Main hosted run
+`47044240514`, attempt 1, passed all three jobs. PR run `47042094440`, attempt
+1, passed all three jobs at head `cb00cf1d1fb2e5e3b5f0d34662ba454d369d6fad`.
+Use only the accepted CLI: `inventory --apk APK --output inventory.json` and
+`compare-inventory --before inventory.json --after SIGNED_APK --output
+signed-inventory.json`. The CLI inventory uses `name`, `size`, `sha256` and
+includes directories. It is not canonical `apk-entry-inventory/1`; do not
+reinterpret its records or digest. A separately reviewed actual-ZIP safety,
+member-type and regular-file adapter plus accepted canonical name-to-path
+mapping remain required. Java 17, `apksigner` on PATH, canonical build-tools
+35.0.0 `lib/apksigner.jar`, consistent `ANDROID_SDK_ROOT` / `ANDROID_HOME`,
+and adjacent Java source are required for v1 metadata classification. The
+inventory is payload evidence, not signer identity or device acceptance. The
+private release repository ID is `1479726844`; Python secrets are `[]`, and no
+approved transport exists. Do not assume `github.token` access or publish
+private files. The durable receipt will record these limits.
+
+PR 3 stays draft in the Python task while external integrations remain incomplete.
+Core S3 and Next runtime parser/snapshot source-review receipts are not yet
+delivered. Their green implementation, UID gate, uploader and verifier pins
+remain pending.
 
 ## External integration gates
 
@@ -263,12 +283,19 @@ receipt must arrive from the release owner before Python adopts it.
 - Core S3: source is under implementation; reviewed API and green pin pending.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
-- Payload inventory: release owner candidate `ae33c9a` in its PR 3 awaits hosted
-  negatives. The classifier has no accepted green implementation receipt yet.
-  Implement only after that owner delivery;
-  arbitrary META-INF exclusion is forbidden. Main-only producer provenance is
-  unchanged. Component PR validation precedes merge, release eligibility does
-  not. See `release-integration-boundary.md` for the source-backed mapping.
+- Payload inventory: accepted release classifier source revision is identified by
+  owner delivery at `3ae0f5b7648df0f3585cbdbb6fb2243b135383d2`, with all three main
+  checks green at run `47044240514` attempt 1. Only the `inventory` and
+  `compare-inventory` CLI is supported. Its `name`/`size`/`sha256` inventory
+  includes directories and is not canonical `apk-entry-inventory/1`. Keep
+  diagnostic-only until separately reviewed actual-ZIP safety, member-type and
+  regular-file validation plus canonical name-to-path mapping are accepted. The
+  private source has no approved transport; the secret-name inventory is `[]`.
+  Do not assume `github.token` access or publish private source. The durable
+  owner receipt will record these limits. Arbitrary META-INF exclusion remains
+  forbidden. Main-only producer provenance remains required; component PR
+  evidence does not establish release eligibility. See `release-integration-boundary.md`.
+
 - No final extension artifact is published. Candidate promotion must use exact
   same-run/attempt outputs and the unchanged original APK members.
 - Linux component proof is not Next app UID, current signer-set equality,
