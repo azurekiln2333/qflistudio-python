@@ -459,22 +459,100 @@ class DebuggerTests(unittest.TestCase):
         self.assertEqual(run.finish()[:2], (0, "5\n"))
 
     def test_stop_queued_behind_another_vm_never_executes_entry(self):
+        # The ordinary VM holds the single runtime mutex until the host writes a
+        # release marker. It writes and closes `ready.marker` from inside that
+        # locked execution, then polls for the release. Only ENOENT (errno 2)
+        # means "not written yet"; every other OSError is re-raised so a real
+        # permission or I/O fault stays visible. The 20 s deadline only turns a
+        # missing release into a loud failure. No fixed hold duration decides
+        # the outcome.
         entry = self.root / "normal.py"
-        entry.write_text("import time\ntime.sleep_ms(150)\n")
+        entry.write_text(
+            "import time\n"
+            "ready=open('ready.marker','w')\n"
+            "ready.write('ready')\n"
+            "ready.close()\n"
+            "released=False\n"
+            "start=time.ticks_ms()\n"
+            "while True:\n"
+            "    try:\n"
+            "        open('release.marker').close()\n"
+            "        released=True\n"
+            "        break\n"
+            "    except OSError as failure:\n"
+            "        if failure.errno != 2:\n"
+            "            raise\n"
+            "        if time.ticks_diff(time.ticks_ms(), start) > 20000:\n"
+            "            break\n"
+            "        time.sleep_ms(5)\n"
+            "if not released:\n"
+            "    raise RuntimeError('release marker never appeared')\n")
         normal_result = []
-        worker = threading.Thread(target=lambda: normal_result.append(
-            NATIVE.run(entry.read_text(), self.root, entry)))
+        normal_failure = []
+
+        def hold_runtime_mutex():
+            try:
+                normal_result.append(NATIVE.run(entry.read_text(), self.root, entry))
+            except BaseException as failure:
+                # A thread never fails the test directly; keep its failure visible.
+                normal_failure.append(failure)
+
+        # Daemon: a wedged holder must fail this test, not hang the whole suite.
+        worker = threading.Thread(target=hold_runtime_mutex, daemon=True)
         worker.start()
-        time.sleep(.03)
-        run = self.debug("open('should-not-exist','w').write('bad')\n", entry=False)
-        run.event("running")
-        NATIVE.debug_command(run.pointer, 0, 5)
-        self.assertTrue(worker.is_alive())
-        self.assertEqual(run.finish()[0], 130)
-        worker.join(2)
+        run = None
+        ready = self.root / "ready.marker"
+        try:
+            deadline = time.monotonic() + 10
+            while True:
+                if not worker.is_alive():
+                    raise AssertionError("Ordinary VM exited before ready: "
+                                         f"{normal_result} {normal_failure}")
+                try:
+                    if ready.read_text(encoding="utf-8") == "ready":
+                        break
+                except FileNotFoundError:
+                    pass
+                if time.monotonic() > deadline:
+                    raise AssertionError("Ordinary VM never wrote its ready marker: "
+                                         f"{normal_result} {normal_failure}")
+                time.sleep(.002)
+            run = self.debug("open('should-not-exist','w').write('bad')\n", entry=False)
+            run.event("running")
+            self.assertEqual(NATIVE.debug_command(run.pointer, 0, 5), 0)
+            # The stopped debug session cannot finish before the holder releases
+            # the runtime mutex, so both workers must still be alive here.
+            self.assertTrue(worker.is_alive())
+            self.assertTrue(run.worker.is_alive())
+            self.assertFalse((self.root / "should-not-exist").exists())
+        finally:
+            # Stop the queued session while the holder still owns the mutex, so a
+            # failure above cannot let it execute. Each step has its own finally:
+            # a failing stop or release write must not skip the joins, and a
+            # stopped queued session cannot settle until the mutex is free.
+            try:
+                if run is not None:
+                    NATIVE.debug_command(run.pointer, 0, 5)
+            finally:
+                try:
+                    (self.root / "release.marker").write_text("")
+                finally:
+                    try:
+                        worker.join(25)
+                    finally:
+                        if run is not None:
+                            run.worker.join(25)
         self.assertFalse(worker.is_alive())
-        self.assertEqual(normal_result[0][0], 0)
+        self.assertFalse(run.worker.is_alive())
+        self.assertEqual(normal_failure, [])
+        self.assertEqual(len(normal_result), 1, normal_result)
+        self.assertEqual(normal_result[0][0], 0, normal_result)
+        self.assertEqual(run.finish()[:3], (130, "", "KeyboardInterrupt\n"))
         self.assertFalse((self.root / "should-not-exist").exists())
+        terminated = [event for event in run.events if event["state"] == "terminated"]
+        self.assertEqual(len(terminated), 1, run.events)
+        self.assertEqual((terminated[0]["reason"], terminated[0]["exitCode"]),
+                         ("stopped", 130))
 
     def test_primitive_values_and_container_bounds(self):
         source = ("def values(*args,**kwargs):\n"

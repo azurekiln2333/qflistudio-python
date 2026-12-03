@@ -86,7 +86,30 @@ and exposes a bounded raw manifest dump on failure. AOSP frameworks/base
 and `ResourceValues.cpp` BinaryPrimitive::PrettyPrint establish the URI and
 literal-boolean printer behavior. New fixtures cover those representations
 and reject namespace lookalikes, wrong types, cross-node metadata and normalized
-duplicates. This follow-up still requires a new exact-head hosted run.
+duplicates. Commit `e870a71265b90bb1b01679c3f681bbf4e40cb5e9` contains the fix.
+Its push Android run `46928536688` and PR Android run `46931922182` passed.
+The latter source also passed App hosted checks `46931922188`: Linux ran all
+26 protocol cases, and both hosts ran 67 helper, 30 debugger, 38 real-VM/audit
+and four overlay cases. The final Android inspector accepted unchanged app
+runtime bytes, six native records, sixteen lease files, two real PIE ABIs,
+16 KiB ELF/ZIP alignment and the pure manifest. Only ordinary app/evidence
+artifacts were uploaded; toolchain output remained diagnostic staging.
+
+All nine PR workflows completed at `e870a712`: eight passed, while Native
+Apple `46931922213` failed in macOS job `143642641933`. The iOS sibling passed.
+Successful PR runs were Android `46931922182`, checks `46931922188`, Linux
+`46931922187`, Windows `46931922243`, OHOS `46931922238`, Apple packages
+`46931922273`, Native Android `46931922486` and Native OHOS `46931922198`.
+
+The macOS failure is `test_stop_queued_behind_another_vm_never_executes_entry`
+at `native/tests/debugger.py:472`: the ordinary worker had ended when the test
+asserted it remained alive. That fixture used a 150 ms VM sleep and a 30 ms
+host sleep without a lock-entry handshake. Source review confirms debug
+`running` is emitted before the runtime lock, and queued cancellation is
+checked after acquiring that lock but before VM setup. The fixture follow-up
+uses ordinary-VM ready/release markers, captures holder errors, requests stop
+before release and joins both workers. It preserves the production runtime
+and requires new exact-head macOS/Linux/Windows hosted evidence.
 
 Commit `e119292` changes the three directory-only opens to search-only `O_PATH`
 descriptors, preserving no-follow, final permissions and regular-file checks.
@@ -107,6 +130,11 @@ external pins are missing. Host component tests do not prove Android execution.
 - Core S3: owner confirms no implementation candidate/API/green run yet.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
+- Payload inventory: Next confirms the exact signature-member classifier and
+  negative vectors are not frozen. Implement only after that owner delivery;
+  arbitrary META-INF exclusion is forbidden. Main-only producer provenance is
+  unchanged. Component PR validation precedes merge, release eligibility does
+  not. See `release-integration-boundary.md` for the source-backed mapping.
 - No final extension artifact is published. Candidate promotion must use exact
   same-run/attempt outputs and the unchanged original APK members.
 - Linux component proof is not Next app UID, current signer-set equality,

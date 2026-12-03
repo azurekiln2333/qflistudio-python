@@ -305,6 +305,12 @@ window. Task evidence must identify the actual source and artifact tested.
   after both successful and exceptional runs.
 - Include finite stdio EOF, shared input/text/binary cursor, stderr routing,
   integer-exit overflow and subsequent successful execution.
+- Queued debugger cancellation tests must establish ordinary-VM lock ownership
+  with an in-VM ready/release handshake. A fixed sleep and the debugger's
+  `running` admission event do not prove the holder is still executing. Request
+  stop while the holder remains live, release it before joining the queued
+  worker, and assert ordinary exit 0, debug exit 130, one stopped terminal and
+  no entry side effect. Failure cleanup must release and join both workers.
 - `native/tests/toolchain_runtime.c` runs after smoke with the same real runtime
   source list on hosted Linux. Assert raw NUL/invalid-UTF-8/CRLF I/O, explicit
   source length, callback output beyond legacy capacity, program argv, import
