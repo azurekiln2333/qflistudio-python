@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
-#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -46,14 +45,38 @@ int main(int argc,char** argv) {
                 require(hash(vector.input,chunk)==vector.digest,"NIST SHA-256 vector mismatch");
         const auto value=qfli::parse_json("{\"n\":9223372036854775807,\"m\":-9223372036854775808,"
             "\"s\":\"\\ud83d\\ude00\\u0000\",\"a\":[true,false,null,1]}");
-        require(value.at("n").integer==std::numeric_limits<std::int64_t>::max(),"Signed max");
-        require(value.at("m").integer==std::numeric_limits<std::int64_t>::min(),"Signed min");
+        require(value.at("n").kind==qfli::Json::Kind::number &&
+            value.at("n").number_lexeme=="9223372036854775807","Signed max token");
+        require(value.at("m").kind==qfli::Json::Kind::number &&
+            value.at("m").number_lexeme=="-9223372036854775808","Signed min token");
         require(value.at("s").string==std::string("\xf0\x9f\x98\x80\0",5),"Unicode pair and NUL");
         require(qfli::parse_json(qfli::json_quote(value.at("s").string)).string==value.at("s").string,
             "JSON Unicode round trip");
+        const std::string huge_integer(4096,'9');
+        for(const auto& lexeme:{std::string("0"),std::string("-0"),std::string("1"),
+            std::string("-1"),std::string("9223372036854775807"),
+            std::string("-9223372036854775808"),std::string("9223372036854775808"),
+            std::string("-9223372036854775809"),std::string("1.0"),
+            std::string("-0.0"),std::string("1e3"),std::string("1E+3"),
+            std::string("1e-3"),std::string("1000.5"),huge_integer}) {
+            const auto number=qfli::parse_json(lexeme);
+            require(number.kind==qfli::Json::Kind::number,"JSON number kind");
+            require(number.number_lexeme==lexeme,"Exact JSON number lexeme");
+        }
+        // Numbers nested in a request-shaped envelope keep their exact tokens.
+        const auto envelope=qfli::parse_json(
+            "{\"timeoutMs\":1000.5,\"lease\":{\"longVersionCode\":\"9223372036854775807\"},"
+            "\"argv\":[1e3,-0]}");
+        require(envelope.at("timeoutMs").number_lexeme=="1000.5","Fractional token kept");
+        require(envelope.at("lease").at("longVersionCode").string=="9223372036854775807",
+            "Version stays a string");
+        require(envelope.at("argv").array.at(0).number_lexeme=="1e3" &&
+            envelope.at("argv").array.at(1).number_lexeme=="-0","Nested tokens kept");
         for(const auto* input:{"{\"a\":1,\"a\":2}","{\"a\":1,\"\\u0061\":2}",
-            "{\"x\":{\"a\":1,\"a\":2}}","\"\\ud800\"","\"\\udc00\"", "\"\\ud800\\u0041\"",
-            "9223372036854775808","-9223372036854775809","01","-0","1.0","1e0","NaN",
+            "{\"x\":{\"a\":1,\"a\":2}}","{\"x\":{\"a\":1,\"\\u0061\":2}}",
+            "\"\\ud800\"","\"\\udc00\"", "\"\\ud800\\u0041\"",
+            "01","-01","+1","-","1.",".5","0.e1","--1","0x10","1e","1e+",
+            "NaN","Infinity","-Infinity",
             "{\"x\":1,}","[1,]","{}{}","\"raw\nnewline\""}) invalid(input);
         invalid(std::string("\"\xc0\xaf\"",4));
         invalid(std::string("\"\xed\xa0\x80\"",5));

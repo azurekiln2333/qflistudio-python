@@ -2,6 +2,7 @@
 """Real-runtime driver/CLI regressions. Execute only on GitHub-hosted runners."""
 import argparse
 import ast
+import contextlib
 import copy
 import ctypes
 import errno
@@ -154,6 +155,20 @@ class ProtocolTests(unittest.TestCase):
         if expect_terminal:
             self.assertEqual(len(terminal), 1)
         return frames
+
+    @contextlib.contextmanager
+    def accepted_lease(self, **fields):
+        # frames() compares every accepted frame with self.lease, so a lease
+        # fixture change must update the request and the expectation together.
+        default = self.request["lease"]
+        lease = dict(default, **fields)
+        self.lease = lease
+        self.request["lease"] = lease
+        try:
+            yield lease
+        finally:
+            self.lease = default
+            self.request["lease"] = default
 
     def invoke(self, request=None, raw=None, stdin=b"", env=None, cwd=None, save=True):
         if save:
@@ -376,33 +391,72 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), b"outside-preserved")
         self.assertTrue(target.is_symlink())
 
-    def test_strict_request_json_utf8_duplicates_numbers(self):
+    def test_strict_request_json_utf8_duplicates_and_number_grammar(self):
         self.source("open('sentinel','w').close()")
         valid = json.dumps(self.request, separators=(",", ":")).encode()
-        invalid = [valid[:-1] + b',"action":"run"}',
-                   valid[:-1] + b',"\\u0061ction":"run"}',
-                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":1e4'),
-                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":10000.0'),
-                   valid.replace(b'"timeoutMs":10000', b'"timeoutMs":9223372036854775808'),
-                   valid.replace(b'"argv":[]', b'"argv":["\\ud800"]'),
-                   valid.replace(b'"argv":[]', b'"argv":["\xc0\xaf"]'),
-                   valid + b'{}', b'\xef\xbb\xbf' + valid, b' ' * 65537]
-        for data in invalid:
-            with self.subTest(data=data[:60]):
+        malformed = [valid[:-1] + b',"action":"run"}',
+                     valid[:-1] + b',"\\u0061ction":"run"}',
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":01'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":-01'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":+1'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":-'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":1.'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":1e'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":1e+'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":NaN'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":Infinity'),
+                     valid.replace(b'"timeoutMs":10000', b'"timeoutMs":-Infinity'),
+                     valid.replace(b'"argv":[]', b'"argv":["\\ud800"]'),
+                     valid.replace(b'"argv":[]', b'"argv":["\xc0\xaf"]'),
+                     valid + b'{}', b'\xef\xbb\xbf' + valid, b' ' * 65537]
+        nested_duplicate = valid.replace(b'"argv":[]',
+            b'"options":{"x":{"a":1,"\\u0061":2}},"argv":[]')
+        malformed.append(nested_duplicate)
+        for data in malformed:
+            with self.subTest(data=data[:80]):
                 self.assertEqual(self.rejected(raw=data), [])
+
+    def test_valid_number_tokens_are_correlated_semantic_errors(self):
+        self.source("open('sentinel','w').close()")
+        valid = json.dumps(self.request, separators=(",", ":")).encode()
+        for token in (b"-0", b"1000.5", b"1000.0", b"1e3", b"1E+3", b"1e-3",
+                      b"2147483648", b"9223372036854775807",
+                      b"9223372036854775808", b"9" * 256):
+            with self.subTest(timeoutMs=token[:32]):
+                raw = valid.replace(b'"timeoutMs":10000', b'"timeoutMs":' + token)
+                frames = self.rejected(raw=raw)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertEqual(frames[-1]["exitCode"], 1)
+                self.assertFalse(list(self.output.iterdir()))
+                self.assertFalse((self.project / "sentinel").exists())
 
     def test_untrusted_envelope_and_trusted_validation_failure(self):
         self.source("open('sentinel','w').close()")
         for field, value in (("protocol", "caller-secret"),
-                             ("sessionId", "caller-secret"), ("lease", {})):
+                             ("sessionId", "caller-secret"), ("lease", {}),
+                             ("unknown", "caller-secret")):
             request = copy.deepcopy(self.request)
             request[field] = value
             with self.subTest(untrusted=field):
                 frames = self.rejected(request)
                 self.assertEqual(frames, [])
                 self.assertFalse(list(self.output.iterdir()))
-        for field, value in (("unknown", "caller-secret"),
-                             ("action", "caller-secret"),
+        for field in ("protocol", "sessionId", "lease"):
+            for value in (None, 7):
+                request = copy.deepcopy(self.request)
+                request[field] = value
+                with self.subTest(preaccept_field=field, value=value):
+                    self.assertEqual(self.rejected(request), [])
+            request = copy.deepcopy(self.request)
+            del request[field]
+            with self.subTest(missing_preaccept_field=field):
+                self.assertEqual(self.rejected(request), [])
+        request = copy.deepcopy(self.request)
+        request["lease"]["unknown"] = 1
+        with self.subTest(untrusted="unknown lease key"):
+            self.assertEqual(self.rejected(request), [])
+        for field, value in (("action", "caller-secret"),
                              ("entry", "../caller-secret.py")):
             request = copy.deepcopy(self.request)
             request[field] = value
@@ -413,6 +467,32 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(frames[0]["lease"], self.lease)
                 self.assertNotIn(b"caller-secret", process.stdout + process.stderr)
                 self.assertEqual(process.stderr, b"")
+                self.assertFalse((self.project / "sentinel").exists())
+                self.assertFalse(list(self.output.iterdir()))
+
+    def test_required_semantic_fields_missing_or_wrong_type_are_correlated(self):
+        self.source("open('sentinel','w').close()")
+        semantic_fields = ("action", "language", "projectRoot", "entry", "outputDir",
+                           "assetsRoot", "timeoutMs", "stdinPresent", "argv")
+        for field in semantic_fields:
+            request = copy.deepcopy(self.request)
+            del request[field]
+            with self.subTest(missing=field):
+                frames = self.rejected(request)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertFalse((self.project / "sentinel").exists())
+                self.assertFalse(list(self.output.iterdir()))
+        wrong_types = {"action": 1, "language": False, "projectRoot": 1,
+                       "entry": None, "outputDir": [], "assetsRoot": {},
+                       "timeoutMs": "1000", "stdinPresent": 0, "argv": {}, "options": []}
+        for field, value in wrong_types.items():
+            request = copy.deepcopy(self.request)
+            request[field] = value
+            with self.subTest(wrong_type=field):
+                frames = self.rejected(request)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
                 self.assertFalse((self.project / "sentinel").exists())
                 self.assertFalse(list(self.output.iterdir()))
 
@@ -446,12 +526,69 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(self.rejected(request), [])
                 self.assertFalse(list(self.output.iterdir()))
 
+    def test_lease_long_version_code_canonical_int64_boundaries(self):
+        for value in ("", "0", "00", "01", "-1", "+1", " 1", "1 ",
+                      "1.0", "1e0", "9223372036854775808",
+                      "10000000000000000000"):
+            request = copy.deepcopy(self.request)
+            request["lease"]["longVersionCode"] = value
+            with self.subTest(invalid_longVersionCode=value):
+                self.assertEqual(self.rejected(request), [])
+        for value in ("1", "922337203685477580", "9223372036854775806",
+                      "9223372036854775807"):
+            with self.accepted_lease(longVersionCode=value):
+                with self.subTest(valid_longVersionCode=value):
+                    process, frames = self.invoke()
+                    self.assertEqual(process.returncode, 0)
+                    self.assertEqual(frames[0]["event"], "accepted")
+                    self.assertEqual(frames[0]["lease"]["longVersionCode"], value)
+                    self.assertEqual(frames[-1]["event"], "done")
+
+    def test_entry_utf8_byte_limit_and_prohibited_paths(self):
+        for valid_entry in ("a" * 237 + ".py", "é" * 118 + "x.py"):
+            self.source("print('entry-ok')\n", valid_entry)
+            self.request["entry"] = valid_entry
+            process, frames = self.invoke()
+            self.assertEqual(process.returncode, 0)
+            self.assertEqual(self.text(frames), "entry-ok\n")
+            self.assertEqual(len(valid_entry.encode("utf-8")), 240)
+
+        # 241-byte names fit NAME_MAX, so the fixtures exist as readable files
+        # and rejection can only come from the entry byte limit.
+        too_long_entries = ("a" * 238 + ".py", "é" * 119 + ".py")
+        # Colon, backslash and U+001F/U+007F are legal Linux filename bytes, so
+        # these also exist with a sentinel body. Removing a lexical guard would
+        # therefore run the fixture and create the sentinel instead of failing.
+        creatable_invalid = ("dir:name.py", "C:main.py", "C:/main.py", "nested\\main.py",
+                             "sentinel\x1f.py", "sentinel\x7f.py")
+        for entry in too_long_entries + creatable_invalid:
+            written = self.source("open('sentinel','w').close()\n", entry)
+            self.assertEqual(written, self.project / entry, "fixture path is the literal entry")
+            self.assertTrue(written.is_file(), "fixture must exist before rejection")
+        self.assertTrue(all(len(entry.encode("utf-8")) == 241 for entry in too_long_entries))
+        invalid_entries = too_long_entries + creatable_invalid + (
+            "/main.py", "C:\\main.py", "main.py\x00", "nested//main.py",
+            "./main.py", "nested/./main.py", "../main.py", "nested/../main.py", "")
+        for entry in invalid_entries:
+            request = copy.deepcopy(self.request)
+            request["entry"] = entry
+            with self.subTest(entry=repr(entry)):
+                frames = self.rejected(request)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+                self.assertEqual(frames[-1]["exitCode"], 1)
+                self.assertFalse(list(self.output.iterdir()))
+                self.assertFalse((self.project / "sentinel").exists())
+        for entry in too_long_entries + creatable_invalid:
+            self.assertTrue((self.project / entry).is_file(), "fixture must outlive rejection")
+        self.assertFalse((self.project / "sentinel").exists())
+
     def test_lease_shapes_exact_package_and_abi(self):
         for key, value in [("packageName", "com.azurekiln.qfli.pyflow"),
-                           ("longVersionCode", 1), ("longVersionCode", "01"),
-                           ("longVersionCode", "+1"), ("longVersionCode", "9223372036854775808"),
-                           ("abi", "armeabi-v7a"), ("manifestSha256", "A" * 64),
-                           ("manifestSha256", "a" * 63), ("extra", 1)]:
+                           ("longVersionCode", 1), ("longVersionCode", None),
+                           ("longVersionCode", True), ("abi", "armeabi-v7a"),
+                           ("manifestSha256", "A" * 64), ("manifestSha256", "a" * 63),
+                           ("extra", 1)]:
             request = copy.deepcopy(self.request)
             request["lease"][key] = value
             with self.subTest(key=key, value=value):

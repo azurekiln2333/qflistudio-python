@@ -1,7 +1,5 @@
 #include "strict_json.h"
 
-#include <charconv>
-#include <limits>
 
 namespace qfli {
 namespace {
@@ -107,6 +105,29 @@ private:
         }
         fail();
     }
+    std::string read_number() {
+        const std::size_t start = position_;
+        take('-');
+        if (take('0')) {
+            // A leading zero cannot be followed by another integer digit.
+        } else {
+            if (position_ == bytes_.size() || bytes_[position_] < '1' || bytes_[position_] > '9') fail();
+            while (position_ < bytes_.size() && bytes_[position_] >= '0' && bytes_[position_] <= '9') ++position_;
+        }
+        if (take('.')) {
+            const auto fraction_start = position_;
+            while (position_ < bytes_.size() && bytes_[position_] >= '0' && bytes_[position_] <= '9') ++position_;
+            if (position_ == fraction_start) fail();
+        }
+        if (position_ < bytes_.size() && (bytes_[position_] == 'e' || bytes_[position_] == 'E')) {
+            ++position_;
+            if (position_ < bytes_.size() && (bytes_[position_] == '+' || bytes_[position_] == '-')) ++position_;
+            const auto exponent_start = position_;
+            while (position_ < bytes_.size() && bytes_[position_] >= '0' && bytes_[position_] <= '9') ++position_;
+            if (position_ == exponent_start) fail();
+        }
+        return bytes_.substr(start, position_ - start);
+    }
     Json read_value(unsigned depth) {
         if (depth > 32 || ++nodes_ > 8192) fail();
         whitespace();
@@ -140,18 +161,8 @@ private:
                 if (!take(',')) fail();
             }
         } else if (c == '-' || (c >= '0' && c <= '9')) {
-            const std::size_t start = position_;
-            take('-');
-            if (!take('0')) {
-                if (position_ == bytes_.size() || bytes_[position_] < '1' || bytes_[position_] > '9') fail();
-                while (position_ < bytes_.size() && bytes_[position_] >= '0' && bytes_[position_] <= '9') ++position_;
-            }
-            // Floats/exponents and -0 are deliberately not protocol integers.
-            if (bytes_.compare(start, position_ - start, "-0") == 0) fail();
-            value.kind = Json::Kind::integer;
-            const auto result = std::from_chars(bytes_.data() + start,
-                bytes_.data() + position_, value.integer);
-            if (result.ec != std::errc() || result.ptr != bytes_.data() + position_) fail();
+            value.kind = Json::Kind::number;
+            value.number_lexeme = read_number();
         } else {
             bool matched = false;
             for (const auto* literal : {"null", "true", "false"}) {

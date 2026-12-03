@@ -145,6 +145,31 @@ Python run uses request-only input, so neither false nor explicitly empty true
 falls back to project `input.txt`. Analyze/compile accept empty pipes with either
 boolean and reject nonempty bytes before creating artifacts or starting the VM.
 
+### Android request parsing
+
+`parse_json` preserves each valid JSON number as `Json::Kind::number` with its
+exact `number_lexeme`. It does not convert to double or impose integer-field
+ranges during parsing. `validate_envelope` checks the closed top-level key set
+and required protocol/session/lease before the driver emits accepted.
+`validate_request` then checks required semantic fields and action options.
+Missing semantic fields must not prevent correlation of an otherwise trusted
+envelope. Reject duplicate decoded object keys at every depth before correlation.
+
+Integer-only semantic fields require integer lexical grammar and exact signed
+int64 conversion, then their field range. JSON `-0`, `1000.0`, `1e3` and integers
+outside int64 remain syntactically valid; timeout validation rejects them after
+accepted. Lease `longVersionCode` remains a string matching `[1-9][0-9]{0,18}`
+with value at most `9223372036854775807`. Zero and leading zeroes are invalid.
+Entry paths have a 240 UTF-8 byte limit and reject absolute/drive prefixes,
+colon, backslash, U+0000..U+001F, U+007F, empty/dot/dotdot segments and links.
+
+Next owns the complete private project snapshot, including unsaved source and
+relative dependencies, and its 32 MiB/4096-file/64-component ceilings. The driver
+consumes the existing projectRoot and entry fields. Do not add snapshot-limit
+wire fields or count separately inventoried SDK assets in those host limits.
+Next retains snapshot/assets leases until owned process and stream cleanup.
+Cooperating snapshot immutability does not isolate malicious same-UID writes.
+
 `input()`, `sys.stdin` and `sys.stdin.buffer` share the finite HAL cursor.
 `input()` returns `CHAR_CTRL_D` on exhausted input so upstream raises EOFError;
 stream reads return zero bytes at EOF. `src/qfli_py_stdio.c` replaces the
@@ -282,6 +307,10 @@ window. Task evidence must identify the actual source and artifact tested.
 | Borrowed artifact exceeds byte limit | Exit 1; caller retains FD and discards partial output |
 | Borrowed bytecode pathname replaced after open | Load the original FD object; never reopen pathname |
 | Options pre-start cancellation | Exit 130; returned diagnostic, no source side effect |
+| Invalid JSON/Unicode, duplicate decoded keys, unknown envelope/lease keys | Empty stdout, fixed stderr diagnostic at most 4096 bytes including LF, exit 2 |
+| Missing/wrong-type protocol/session/lease or invalid lease value | Same fixed preaccept rejection, no action side effect |
+| Trusted envelope with missing/wrong-type semantic field | Accepted with exact lease, then correlated bad_request |
+| Valid fractional/exponent/overflow timeout token | Accepted then bad_request, no numeric coercion |
 
 ## 5. Good / Base / Bad Cases
 
@@ -294,6 +323,10 @@ window. Task evidence must identify the actual source and artifact tested.
   Python `open` remains confined to its existing project boundary.
 - Bad: using zero-initialized unused FDs or decoding callback bytes with strlen
   confuses stdin ownership and loses binary output after NUL.
+- Good: timeout token `1000` passes semantic validation; `1000.0` and `1e3`
+  parse successfully but receive accepted then bad_request.
+- Bad: malformed `01` fails before accepted; lease string `"0"` also fails
+  before accepted. Lease string `"9223372036854775807"` is in range.
 - Unsupported: CPython extension modules, pip, `os`, networking,
   `encoding/errors/newline` arguments and interactive stdin.
 
@@ -329,6 +362,12 @@ window. Task evidence must identify the actual source and artifact tested.
 - For Unicode argv transport, print the individual string and assert its exact
   UTF-8 value. MicroPython list/string repr escapes non-ASCII code points; list
   repr checks cover structure and argument positions, not raw text rendering.
+- Primitive tests compare exact number lexemes, including huge integers and
+  exponent spellings. Protocol tests independently assert empty stdout/fixed
+  stderr/exit 2 for structural failures and accepted plus one correlated error
+  for semantic failures, with no sentinel or artifact. Cover missing/type
+  matrices, nested escaped duplicate keys, lease range endpoints and UTF-8 entry
+  byte limits. Preserve the existing real VM, CLI, bytecode and cleanup corpus.
 - Traverse absolute and relative directory components with
   `O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`. Android private paths have ancestors
   that permit search without directory reads. Keep regular-file I/O flags and
@@ -363,6 +402,11 @@ window. Task evidence must identify the actual source and artifact tested.
   artifact after removing its source from the selectable file set.
 
 ## 7. Wrong vs Correct
+
+Wrong: reject all fractions in the JSON decoder or round `1e3` into timeout
+1000. Correct: preserve the token, establish envelope correlation, then reject
+noninteger lexical forms at semantic validation. Capability canonicalization
+has its own no-floats rule and must not define the request JSON grammar.
 
 ```c
 // Wrong: script expressions are echoed as REPL results.

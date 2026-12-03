@@ -1,6 +1,7 @@
 #include "toolchain_common.h"
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <climits>
 #include <cstdlib>
 #include <cstring>
@@ -76,16 +77,41 @@ std::string text(const Json& v) {
     return v.string;
 }
 std::int64_t integer(const Json& v) {
-    if(v.kind!=Json::Kind::integer) throw JsonError("Expected an integer");
-    return v.integer;
+    if(v.kind!=Json::Kind::number || v.number_lexeme.empty())
+        throw JsonError("Expected an integer");
+    const auto& token=v.number_lexeme;
+    std::size_t digit=token[0]=='-'?1:0;
+    if(digit==token.size()) throw JsonError("Expected an integer");
+    if(token[digit]=='0') {
+        if(digit+1!=token.size()) throw JsonError("Expected an integer");
+    } else {
+        if(token[digit]<'1' || token[digit]>'9') throw JsonError("Expected an integer");
+        for(std::size_t i=digit+1;i<token.size();++i)
+            if(token[i]<'0' || token[i]>'9') throw JsonError("Expected an integer");
+    }
+    std::int64_t value=0;
+    const auto parsed=std::from_chars(token.data(),token.data()+token.size(),value);
+    if(parsed.ec!=std::errc() || parsed.ptr!=token.data()+token.size())
+        throw JsonError("Integer outside the supported range");
+    return value;
 }
 bool hex(const std::string& s,std::size_t length) {
     return s.size()==length && s.find_first_not_of("0123456789abcdef")==std::string::npos;
 }
 bool version(const std::string& value) {
-    if(value.empty() || value.size()>19 || (value.size()>1 && value[0]=='0') ||
+    if(value.empty() || value.size()>19 || value[0]<'1' || value[0]>'9' ||
        value.find_first_not_of("0123456789")!=std::string::npos) return false;
     return value.size()<19 || value<="9223372036854775807";
+}
+void require_envelope_keys(const Json& value) {
+    if(value.kind!=Json::Kind::object) throw JsonError("Expected a request object");
+    const std::set<std::string> allowed{
+        "protocol","sessionId","action","language","projectRoot","entry","outputDir",
+        "assetsRoot","timeoutMs","stdinPresent","argv","lease","options"};
+    for(const auto& pair:value.object)
+        if(!allowed.count(pair.first)) throw JsonError("Unknown request field");
+    for(const auto* key:{"protocol","sessionId","lease"})
+        if(value.object.find(key)==value.object.end()) throw JsonError("Missing envelope field");
 }
 std::pair<std::string,std::string> parent_and_name(const std::string& path) {
     if(path.empty() || path[0]!='/' || path.size()>4096 || !clean_text(path))
@@ -212,6 +238,7 @@ std::string read_request(const std::string& path) {
     return bytes;
 }
 Request validate_envelope(const Json& json) {
+    require_envelope_keys(json);
     Request r;
     if(text(json.at("protocol"))!="qfli-toolchain/1") throw JsonError("Unsupported protocol");
     r.session=text(json.at("sessionId"));

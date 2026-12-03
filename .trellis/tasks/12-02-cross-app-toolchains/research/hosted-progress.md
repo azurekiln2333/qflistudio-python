@@ -152,17 +152,26 @@ These are component results. Packaging retains its existing unsigned/debug or
 ad-hoc signing limits and does not establish Next-UID or release acceptance.
 The separate push run `47017038847` ended cancelled at `2026-12-03T02:51:54Z`:
 Linux job `143948977049` stopped during native prerequisites/runtime checks.
-Its Windows and workflow-check jobs passed. This cancelled push run is not a
-tenth successful PR run; its log requires separate diagnosis.
+Its Windows and workflow-check jobs passed. The Linux log stopped during apt
+update, before either native C harness ran. The check annotation records the
+45-minute job deadline. The same step in PR run `47017045887` completed in 39
+seconds with 100/100 smoke and 83/83 toolchain-runtime assertions. This cancelled
+push run is not a tenth successful PR run.
 
 ## Amendment 2 handoff
 
 Read exact Next commit `9e74ae678acf87573700161c38bc83e4aa09334f` and compare
 its design with amendment 1. The design blob is
-`e791debc8f9518009ba3b412461cce8ca1244cae`. Parser/version/entry follow-up and
-its expanded hosted corpus are assigned. The preceding green runs do not test
-that follow-up. Next owns the private complete snapshot; amendment 2 changes no
-OHOS, capability, runtime or release record schemas.
+`e791debc8f9518009ba3b412461cce8ca1244cae`. The parser now retains valid number
+lexemes without conversion, validates integer fields after accepted, rejects
+unknown envelope keys before accepted and enforces positive int64 lease strings.
+The existing entry byte/character checks remain intact. Primitive fixtures cover
+exact numeric tokens; the protocol corpus grows from 26 to 30 methods. It checks
+correlation, lease endpoints and real 240/241-byte and prohibited-name fixtures.
+Root and independent source reviews passed. Hosted validation of these bytes
+is pending; preceding green runs do not test this follow-up. Next owns the private
+complete snapshot; amendment 2 changes no OHOS, capability, runtime or release
+record schemas.
 
 ## External integration gates
 
