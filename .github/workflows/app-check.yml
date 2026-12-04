@@ -10,6 +10,7 @@ on:
       - "native/**"
       - "tool/**"
       - "toolchain/**"
+      - "interop/**"
       - "ohos/**"
       - "windows/**"
       - "linux/**"
@@ -29,6 +30,7 @@ on:
       - "native/**"
       - "tool/**"
       - "toolchain/**"
+      - "interop/**"
       - "ohos/**"
       - "windows/**"
       - "linux/**"
@@ -118,6 +120,12 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
+
+      - name: Verify accepted Core receiver source bytes
+        if: ${{ !cancelled() && steps.ci_python.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "Core receiver source provenance" \
+            python3 -B tool/ci/verify_core_receiver.py
 
       - name: CI handoff and packaging negative tests
         if: ${{ !cancelled() && steps.ci_python.outcome == 'success' }}

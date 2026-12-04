@@ -40,6 +40,13 @@ Linux/Windows analyzer, Flutter, Python and fresh-native regression checks.
   `.gitattributes`. Preserve their published bytes and manifest hashes; do not
   normalize bytes in verification or change hashes to conceal checkout drift.
   All app workflow push and pull_request filters must include `.gitattributes`.
+- Imported Core receiver files under `interop/shared/core/ohos/receiver/v1`
+  retain their exact accepted bytes with `-text`. App-check filters include
+  `interop/**` and run `tool/ci/verify_core_receiver.py` on Linux and Windows.
+  Verify the independently pinned manifest digest, its LF-terminated digest
+  file, exact regular-file inventory, and every source length/hash. Do not
+  regenerate metadata to hide source drift. This source-only check does not
+  adopt the app dependency pin or enable the OHOS receiver.
 - Shared app setup verifies bundled Python asset bytes on the hosted runner
   before Flutter SDK setup and package restore. Missing, modified, linked or
   unlisted Python assets fail setup. Retain bounded diagnostics with each
