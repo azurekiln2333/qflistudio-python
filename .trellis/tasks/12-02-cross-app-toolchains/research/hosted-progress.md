@@ -279,16 +279,24 @@ separates mocked malformed/forged cases from real signed fixtures, and grants
 neither public source redistribution nor a hosted private checkout.
 
 PR 3 stays draft in the Python task while external integrations remain incomplete.
-Core S3 and Next runtime parser/snapshot source-review receipts are not yet
-delivered. Their green implementation, UID gate, uploader and verifier pins
-remain pending.
+Core S3's delivery gap at this observation is historical. Its accepted green
+source is now available; see [Core source delivery](core-source-delivery-receipt.md).
+Python pin adoption and receiver integration remain pending. Next runtime
+parser/snapshot source-review receipts are not yet delivered. Its green
+implementation, UID gate, uploader and verifier pins remain pending.
 
 ## External integration gates
 
 - Contract: Next amendment 5 `67b384e0be946af43796852ceb920f15ee0b5c42`, design blob
   `40c81bc0e2da3c9339ecaab8c0069627d92c637a`. Amendment 4 opaque IDs and
   amendment 5 packageName grammar are adopted in the current source.
-- Core S3: source is under implementation; reviewed API and green pin pending.
+- Core S3: accepted green source is available at
+  `97cad7ed134f6f9f3f1dae00a1a4a51586b4a524`, documented by Core receipt
+  `0fff0893c8faee2d2a6f72d5c703d5d9acdbe74a`; see
+  [Core source delivery](core-source-delivery-receipt.md). Python's
+  `core_implementation_sha` remains null. Python pin adoption, synchronized-source
+  provenance and receiver/runtime integration remain pending. Hosted integration
+  and device gates remain open.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
 - Payload inventory: accepted release classifier source revision is identified by

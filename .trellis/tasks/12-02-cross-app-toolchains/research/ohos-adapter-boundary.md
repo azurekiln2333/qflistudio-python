@@ -15,10 +15,18 @@ busy admission and 900000 ms expiry-only output grants. Revision 1 has no grant
 renew/release request. Grant retention does not retain the runtime/package lease
 or delay stop confirmation. These rules supersede changed original references.
 
-Core confirmed on December 2, 2026 that S3 has no implementation branch, PR,
-reviewed source candidate, exported adapter API or green run. Keep the current
-Core pin and the empty OHOS capability profile until its implementation receipt
-is delivered. Neither the contract SHA nor Core's existing main is that receipt.
+Historical observation (December 2, 2026): Core S3 then had no implementation
+branch, PR, reviewed source candidate, exported adapter API or green run.
+This delivery gap is superseded by Core receipt
+`0fff0893c8faee2d2a6f72d5c703d5d9acdbe74a`, which accepts implementation
+`97cad7ed134f6f9f3f1dae00a1a4a51586b4a524`; see
+[Core source delivery](core-source-delivery-receipt.md). Core source/API are now
+available with green hosted component evidence. Python's
+`core_implementation_sha` remains null; the existing dependency pin and empty
+OHOS capability profile remain unchanged. Python source sync/provenance,
+runtime/Ability integration, hosted integration and device gates remain open.
+The source findings and pending-delivery instructions below remain historical
+research, not a claim that Core source is still unavailable.
 
 ## Conclusion and evidence scope
 

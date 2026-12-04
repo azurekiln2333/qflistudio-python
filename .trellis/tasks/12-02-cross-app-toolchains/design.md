@@ -172,7 +172,10 @@ compares the first accepted lease with its registered expected lease. Existing
 compiled-ABI, positive-int64 version, digest and session checks remain intact.
 
 The Next-owned reusable Android gate interface is specified in amendment 1;
-its immutable green implementation is pending, as is the Core receiver revision.
+its immutable green implementation remains pending. Core's accepted green receiver
+revision is `97cad7ed134f6f9f3f1dae00a1a4a51586b4a524` (see
+[Core source delivery](research/core-source-delivery-receipt.md)); Python pin
+adoption and receiver integration remain pending.
 Candidate identity, same-run/attempt receipt and unchanged final-upload wiring
 must follow that contract and the later green implementation receipt.
 OHOS uses authenticated native Want scalars, exact generation/version/digest,
