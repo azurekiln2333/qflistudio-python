@@ -300,6 +300,17 @@ implementation, UID gate, uploader and verifier pins remain pending.
   and device gates remain open.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
+- Next Android snapshot source is now merged in Next main. The implementation
+  commits are `0808661e19d27b14a7362c81e49e2bf523283122` (sealed snapshot
+  materialization) and `fcae93a80890203976efb7ab379b596a7b005750` (owned
+  descriptor capture), merged by Next PR 3 as
+  `fc60974438fef2786dfeb0095722c29a091c869c` and present on Next main
+  `5fd42d5127c22d735603470436127cfd6da31e37`. Hosted source evidence is
+  `47240291406` (Android snapshot native checks, success) and `47240291476`
+  (Android toolchain host tests, success). These checks cover host/JNI/ABI and
+  snapshot policy only. They do not provide Next-UID two-APK execution, a
+  reusable gate, uploader, verifier, signer/device/API29/16 KiB acceptance, or
+  a release receipt. Python has not adopted these sources as a runtime pin.
 - Payload inventory: accepted release classifier source revision is identified by
   owner delivery at `3ae0f5b7648df0f3585cbdbb6fb2243b135383d2`, with all three main
   checks green at run `47044240514` attempt 1. Only the `inventory` and
