@@ -285,7 +285,9 @@ remain pending.
 
 ## External integration gates
 
-- Contract: Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, revision 1 amendment 3.
+- Contract: Next amendment 5 `67b384e0be946af43796852ceb920f15ee0b5c42`, design blob
+  `40c81bc0e2da3c9339ecaab8c0069627d92c637a`. Amendment 4 opaque IDs and
+  amendment 5 packageName grammar are adopted in the current source.
 - Core S3: source is under implementation; reviewed API and green pin pending.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
@@ -306,3 +308,24 @@ remain pending.
   same-run/attempt outputs and the unchanged original APK members.
 - Linux component proof is not Next app UID, current signer-set equality,
   API 29 or actual x86_64 16 KiB execution proof. OHOS remains unavailable.
+
+## Amendment 5 component head — 2026-12-04
+
+Feature head 217528046fb16dbf62580245e2dde4d78caed5cb adopts the decoded
+packageName grammar and preserves valid differing names in the accepted lease.
+The source validator is native/toolchain/toolchain_common.cpp:106-125,269-275.
+The protocol regression file preserves 32 baseline methods and the full 240-byte
+fixture, adding five A46 cases at native/toolchain/tests/protocol_test.py:682-780.
+Hosted validation for this exact head is running. Earlier profile evidence at
+b60212a remains component evidence only.
+
+## Amendment 5 component head — 2026-12-04
+
+Feature head `217528046fb16dbf62580245e2dde4d78caed5cb` adopts the decoded
+packageName grammar and keeps valid differing names in the accepted lease. The
+source validator is `native/toolchain/toolchain_common.cpp:106-125,269-275`.
+The protocol regression file preserves the original 32 methods and full 240-byte
+entry fixture, adding five A46 cases at `native/toolchain/tests/protocol_test.py:682-780`.
+Hosted validation for this exact head is still running. Earlier profile evidence
+at `b60212a` is valid component evidence; it does not substitute for final-head
+CI.
