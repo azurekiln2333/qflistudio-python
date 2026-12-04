@@ -1,5 +1,6 @@
 #include "qfli_py_file.h"
 #include "qfli_py_platform.h"
+#include "qfli_py_bridge.h"
 
 #include "py/builtin.h"
 #include "py/runtime.h"
@@ -143,6 +144,39 @@ void qfli_py_file_save_bytecode(mp_compiled_module_t *module, const char *name)
     mp_print_t print = {node, write_bytecode};
     mp_raw_code_save(module, &print);
     qfli_py_file_close(node);
+}
+
+typedef struct {
+    int fd;
+    size_t remaining;
+} qfli_py_artifact_writer_t;
+
+static void write_bytecode_fd(void *data, const char *bytes, size_t length)
+{
+    qfli_py_artifact_writer_t *writer = data;
+    if (length > writer->remaining)
+        mp_raise_OSError(MP_EFBIG);
+    while (length > 0)
+    {
+        qfli_py_check_cancel();
+        intptr_t written = qfli_py_write(writer->fd, bytes, length);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) mp_raise_OSError(written < 0 ? errno : MP_EIO);
+        bytes += written;
+        length -= (size_t)written;
+        writer->remaining -= (size_t)written;
+    }
+}
+
+void qfli_py_file_save_bytecode_fd(mp_compiled_module_t *module, int fd,
+    size_t byte_limit)
+{
+    int regular = qfli_py_fd_is_regular(fd);
+    if (regular < 0) mp_raise_OSError(errno);
+    if (!regular) mp_raise_OSError(MP_EINVAL);
+    qfli_py_artifact_writer_t writer = {fd, byte_limit};
+    mp_print_t print = {&writer, write_bytecode_fd};
+    mp_raw_code_save(module, &print);
 }
 
 static mp_uint_t file_read(mp_obj_t self, void *buf, mp_uint_t size, int *errcode)

@@ -40,15 +40,24 @@ static int g_stderr_truncated = 0;
 static qfli_py_sink_t g_sink = QFLI_PY_SINK_STDOUT;
 
 /* 标准输入：整段一次性给进来，按字节推进。 */
-static const char *g_stdin_text = NULL;
+static const unsigned char *g_stdin_text = NULL;
 static size_t g_stdin_len = 0;
 static size_t g_stdin_pos = 0;
+static QfliPyOutputCallback g_output_callback = NULL;
+static void *g_output_opaque = NULL;
 
 /* ------------------------------------------------------------------ *
  * 内部接口（给 qfli_py_bridge.c 用）
  * ------------------------------------------------------------------ */
 
 void qfli_py_hal_reset(const char *stdin_text)
+{
+    qfli_py_hal_reset_bytes((const unsigned char *)stdin_text,
+        stdin_text == NULL ? 0 : strlen(stdin_text), NULL, NULL);
+}
+
+void qfli_py_hal_reset_bytes(const unsigned char *stdin_data, size_t stdin_size,
+    QfliPyOutputCallback callback, void *opaque)
 {
     g_stdout_len = 0;
     g_stdout[0] = '\0';
@@ -60,9 +69,21 @@ void qfli_py_hal_reset(const char *stdin_text)
 
     g_sink = QFLI_PY_SINK_STDOUT;
 
-    g_stdin_text = stdin_text;
-    g_stdin_len = (stdin_text == NULL) ? 0 : strlen(stdin_text);
+    g_stdin_text = stdin_data;
+    g_stdin_len = stdin_size;
     g_stdin_pos = 0;
+    g_output_callback = callback;
+    g_output_opaque = opaque;
+}
+
+void qfli_py_hal_finish(void)
+{
+    g_stdin_text = NULL;
+    g_stdin_len = 0;
+    g_stdin_pos = 0;
+    g_output_callback = NULL;
+    g_output_opaque = NULL;
+    g_sink = QFLI_PY_SINK_STDOUT;
 }
 
 void qfli_py_hal_set_sink(qfli_py_sink_t sink)
@@ -98,6 +119,14 @@ static void emit(const char *str, size_t len)
 
     if (str == NULL || len == 0)
         return;
+
+    if (g_output_callback != NULL)
+    {
+        g_output_callback(g_sink == QFLI_PY_SINK_STDERR
+            ? QFLI_PY_OUTPUT_STDERR : QFLI_PY_OUTPUT_STDOUT,
+            (const unsigned char *)str, len, g_output_opaque);
+        return;
+    }
 
     if (g_sink == QFLI_PY_SINK_STDERR)
     {

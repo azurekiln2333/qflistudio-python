@@ -28,6 +28,7 @@
 #include "py/obj.h"
 #include "py/parse.h"
 #include "py/persistentcode.h"
+#include "py/reader.h"
 #include "py/runtime.h"
 #include "py/stackctrl.h"
 #include "shared/runtime/gchelper.h"
@@ -190,7 +191,8 @@ static void append_import_directory(const char *path)
         mp_obj_new_str(normalized, strlen(normalized)));
 }
 
-static void configure_import_paths(const char *project_dir, const char *entry_file)
+static void configure_import_paths(const char *project_dir, const char *entry_file,
+    const QfliPyExecutionOptions *options)
 {
     char directory[QFLI_PY_PATH_MAX];
 
@@ -216,6 +218,15 @@ static void configure_import_paths(const char *project_dir, const char *entry_fi
             mp_obj_new_str(entry_file, entry_length));
     }
 
+    if (options != NULL)
+    {
+        for (size_t i = 0; i < options->argv_count; ++i)
+            mp_obj_list_append(mp_sys_argv,
+                mp_obj_new_str(options->argv[i], strlen(options->argv[i])));
+    }
+
+    bool leased_modules = options != NULL && options->leased_module_root != NULL
+        && options->leased_module_root[0] != '\0';
     if (project_dir != NULL && project_dir[0] != '\0')
     {
         char path[QFLI_PY_PATH_MAX];
@@ -227,7 +238,8 @@ static void configure_import_paths(const char *project_dir, const char *entry_fi
         mp_obj_list_append(mp_sys_path,
             mp_obj_new_str(directory, root_length));
         /* User sources and project packages take precedence over bundled code. */
-        for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); ++i)
+        size_t suffix_count = leased_modules ? 1 : sizeof(suffixes) / sizeof(suffixes[0]);
+        for (size_t i = 0; i < suffix_count; ++i)
         {
             size_t suffix_length = strlen(suffixes[i]);
             size_t length = root_length + separator_length + suffix_length;
@@ -239,6 +251,8 @@ static void configure_import_paths(const char *project_dir, const char *entry_fi
             append_import_directory(path);
         }
     }
+    if (leased_modules)
+        append_import_directory(options->leased_module_root);
 }
 
 /*
@@ -282,7 +296,8 @@ static void print_safely(mp_obj_t obj, int as_exception)
 static int execute(const char *source, const char *project_dir,
                    const char *entry_file, int compile_only, int *exit_code,
                    const char *artifact_output, const char *bytecode_file,
-                   QfliPyDebugSession *debug_session)
+                   QfliPyDebugSession *debug_session,
+                   const QfliPyExecutionOptions *options)
 {
     nlr_buf_t nlr;
 
@@ -295,7 +310,7 @@ static int execute(const char *source, const char *project_dir,
 
         qfli_py_check_cancel();
 
-        configure_import_paths(project_dir, entry_file);
+        configure_import_paths(project_dir, entry_file, options);
 
         /*
          * qstr 可在运行时驻留字符串；用实际入口路径让 traceback 指向文件。
@@ -305,7 +320,16 @@ static int execute(const char *source, const char *project_dir,
         mp_compiled_module_t module;
         module.context = m_new_obj(mp_module_context_t);
         module.context->module.globals = mp_globals_get();
-        if (bytecode_file != NULL && bytecode_file[0] != '\0')
+        if (options != NULL && options->bytecode_fd >= 0)
+        {
+            int regular = qfli_py_fd_is_regular(options->bytecode_fd);
+            if (regular < 0) mp_raise_OSError(errno);
+            if (!regular) mp_raise_OSError(MP_EINVAL);
+            mp_reader_t reader;
+            mp_reader_new_file_from_fd(&reader, options->bytecode_fd, false);
+            mp_raw_code_load(&reader, &module);
+        }
+        else if (bytecode_file != NULL && bytecode_file[0] != '\0')
         {
             char resolved[QFLI_PY_PATH_MAX];
             qfli_py_file_resolve(bytecode_file, 0, resolved);
@@ -313,13 +337,20 @@ static int execute(const char *source, const char *project_dir,
         }
         else
         {
-            lex = mp_lexer_new_from_str_len(source_name, source, strlen(source), 0);
+            size_t source_size = options == NULL ? strlen(source) : options->source_size;
+            lex = mp_lexer_new_from_str_len(source_name, source, source_size, 0);
             parse_tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
             mp_compile_to_raw_code(&parse_tree, source_name, false, &module);
         }
         qfli_py_check_cancel();
-        if (compile_only && artifact_output != NULL && artifact_output[0] != '\0')
-            qfli_py_file_save_bytecode(&module, artifact_output);
+        if (compile_only)
+        {
+            if (options != NULL && options->artifact_fd >= 0)
+                qfli_py_file_save_bytecode_fd(&module, options->artifact_fd,
+                    options->artifact_byte_limit);
+            else if (artifact_output != NULL && artifact_output[0] != '\0')
+                qfli_py_file_save_bytecode(&module, artifact_output);
+        }
         module_fun = mp_make_function_from_proto_fun(module.rc, module.context, NULL);
         if (!compile_only)
             mp_call_function_0(module_fun);
@@ -440,12 +471,12 @@ QfliPyRunResult qfli_py_run(const char *source, const char *stdin_text, int heap
 static QfliPyRunResult execute_with_debug(const char *source, const char *stdin_text, int heap_kb,
     const char *project_dir, const char *entry_file, int compile_only,
     QfliPyCancel *token, const char *artifact_output, const char *bytecode_file,
-    QfliPyDebugSession *debug_session)
+    QfliPyDebugSession *debug_session, const QfliPyExecutionOptions *options)
 {
     QfliPyRunResult result;
     int exit_code = 0;
 
-    if (source == NULL)
+    if (source == NULL && options == NULL)
     {
         result = make_result(1, "", "没有可运行的源码。");
         return result;
@@ -496,19 +527,24 @@ static QfliPyRunResult execute_with_debug(const char *source, const char *stdin_
     /* 必须在 mp_init() 之后设：它写的是 VM 状态里的字段。 */
     mp_stack_set_limit(QFLI_PY_STACK_LIMIT_BYTES);
 
-    qfli_py_hal_reset(stdin_text);
+    if (options == NULL)
+        qfli_py_hal_reset(stdin_text);
+    else
+        qfli_py_hal_reset_bytes(options->stdin_data, options->stdin_size,
+            options->output_callback, options->output_opaque);
     qfli_py_file_begin(project_dir);
     g_active_cancel = token;
     qfli_py_debug_vm_begin(debug_session);
 
     if (execute(source, project_dir, entry_file, compile_only, &exit_code,
-        artifact_output, bytecode_file, debug_session) != 0)
+        artifact_output, bytecode_file, debug_session, options) != 0)
     {
         result = make_result(1, qfli_py_hal_stdout(), qfli_py_hal_stderr());
         g_active_cancel = NULL;
         qfli_py_debug_vm_end(debug_session);
         qfli_py_file_end();
         mp_deinit();
+        qfli_py_hal_finish();
         qfli_py_runtime_unlock();
         return result;
     }
@@ -520,6 +556,7 @@ static QfliPyRunResult execute_with_debug(const char *source, const char *stdin_
 
     qfli_py_file_end();
     mp_deinit();
+    qfli_py_hal_finish();
     qfli_py_runtime_unlock();
     return result;
 }
@@ -529,7 +566,7 @@ QfliPyRunResult qfli_py_execute(const char *source, const char *stdin_text, int 
     QfliPyCancel *token, const char *artifact_output, const char *bytecode_file)
 {
     return execute_with_debug(source, stdin_text, heap_kb, project_dir, entry_file,
-        compile_only, token, artifact_output, bytecode_file, NULL);
+        compile_only, token, artifact_output, bytecode_file, NULL, NULL);
 }
 
 QfliPyRunResult qfli_py_execute_debug_internal(const char *source,
@@ -537,7 +574,33 @@ QfliPyRunResult qfli_py_execute_debug_internal(const char *source,
     const char *entry_file, QfliPyCancel *token, QfliPyDebugSession *session)
 {
     return execute_with_debug(source, stdin_text, heap_kb, project_dir, entry_file,
-        0, token, NULL, NULL, session);
+        0, token, NULL, NULL, session, NULL);
+}
+
+QfliPyRunResult qfli_py_execute_options(const QfliPyExecutionOptions *options)
+{
+    if (options == NULL)
+        return make_result(1, "", "Missing execution options.");
+    bool has_bytecode_path = options->bytecode_file != NULL
+        && options->bytecode_file[0] != '\0';
+    bool has_bytecode = options->bytecode_fd >= 0 || has_bytecode_path;
+    if ((options->source == NULL && (options->source_size != 0 || !has_bytecode))
+        || (options->source != NULL && has_bytecode)
+        || (options->bytecode_fd >= 0 && has_bytecode_path)
+        || (options->stdin_data == NULL && options->stdin_size != 0)
+        || (options->argv_count != 0 && options->argv == NULL)
+        || options->artifact_fd < -1 || options->bytecode_fd < -1
+        || (options->artifact_fd >= 0 && !options->compile_only)
+        || options->heap_kb < 0)
+        return make_result(1, "", "Invalid execution options.");
+    for (size_t i = 0; i < options->argv_count; ++i)
+    {
+        if (options->argv[i] == NULL)
+            return make_result(1, "", "Invalid program argument.");
+    }
+    return execute_with_debug(options->source, NULL, options->heap_kb,
+        options->project_dir, options->entry_file, options->compile_only,
+        options->cancel_token, NULL, options->bytecode_file, NULL, options);
 }
 
 void qfli_py_result_free(QfliPyRunResult *result)

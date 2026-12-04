@@ -14,7 +14,13 @@ QfliPyRunResult qfli_py_run(const char *source, const char *stdin_text,
     int heap_kb, const char *project_dir, const char *entry_file,
     int compile_only);
 void qfli_py_result_free(QfliPyRunResult *result);
+QfliPyRunResult qfli_py_execute_options(const QfliPyExecutionOptions *options);
 ```
+
+`qfli_py_execute_options` is the additive byte-oriented C entry point declared in
+`native/src/qfli_py_bridge.h`. Keep the legacy function signatures, debugger ABI
+and `QfliPyRunResult` layout unchanged. Android links the struct-return entry;
+the desktop-only `qfli_py_ffi.c` supplies the `_into` wrappers.
 
 NAPI exports asynchronous `run(source, stdin, heapKb, projectPath, entryFile,
 compileOnly, token, artifactOutput, bytecodeFile)` plus `version()`,
@@ -75,6 +81,8 @@ backend SO and no matching Flutter runtime. Rebuild that ABI before testing it.
 
 ## 3. Contracts
 
+The following text request/response contract applies to legacy app adapters.
+
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `source` | string | Entry source; C strings are UTF-8 and NUL terminated |
@@ -86,8 +94,101 @@ backend SO and no matching Flutter runtime. Rebuild that ABI before testing it.
 Response: `{exitCode: number, output: string, error: string|null,
 truncated: boolean}`. Probe: `{available: boolean, version: string,
 detail: string}`. The C caller frees result buffers with `qfli_py_result_free`.
-HAL stdout/stderr arrays have capacities of 256 KiB and 64 KiB respectively.
-The C result is NUL-terminated text, not an arbitrary binary output channel.
+Legacy HAL stdout/stderr arrays have capacities of 256 KiB and 64 KiB
+respectively. The legacy C result is NUL-terminated text, not an arbitrary
+binary output channel.
+
+### Byte-oriented execution options
+
+The options entry consumes `source_size` and `stdin_size` byte lengths; it never
+uses `strlen` for those buffers. Empty source uses a non-NULL pointer and size
+zero. NULL source is valid only with size zero and one bytecode input. Reject
+source plus bytecode, or bytecode path plus FD. NULL stdin requires size zero.
+`argv_count`/`argv` contain program arguments appended after `entry_file` as
+`sys.argv[0]`; callers validate UTF-8 and argument budgets before invoking C.
+
+Initialize `artifact_fd` and `bytecode_fd` to **-1**. Both are borrowed until the
+synchronous call returns. An artifact FD requires compile-only mode. The runtime
+writes at its current offset, enforces `artifact_byte_limit` before each write,
+and never seeks, truncates, closes or tracks it as a Python file. Zero budget
+permits no bytes. The caller creates a fresh regular output and removes partial
+output after failure. This separate output destination never broadens Python's
+project file-access root.
+
+For a prevalidated bytecode FD, call `mp_reader_new_file_from_fd(..., false)` and
+`mp_raw_code_load` inside the existing NLR scope. Reader cleanup releases reader
+state on success and exception without closing or reopening the caller's FD.
+Reading advances its offset and can read ahead; no exact final offset is promised.
+Keep the legacy pathname-loading behavior confined to legacy/path callers.
+
+`output_callback(sink, bytes, length, opaque)` receives raw bytes synchronously
+under the VM lock, including NUL and invalid UTF-8. Sink 1 is stdout and sink 2
+is stderr. Callback mode bypasses legacy capture. Once the VM starts, returned
+output is empty and error is NULL even for a Python exception; use the exit code
+and callback diagnostics. Pre-VM validation/cancellation errors still return an
+error string. Without a callback the legacy capture remains available. Callbacks
+must not re-enter the VM, throw C++ exceptions or longjmp. A callback may request
+token cancellation. Clear borrowed HAL pointers before unlocking the runtime.
+
+A nonempty `leased_module_root` replaces the legacy project-local bundled root,
+following the entry directory, project and project `lib`. The owner adapter
+validates this directory within its pinned inventoried lease. VM reset removes
+the leased path between invocations. This interface grants neither sandboxing
+nor package installation. The caller retains the cancel token until return.
+
+The action driver selects the canonical no-follow `assetsRoot/stdlib` from its
+request; inherited `QFLI_PYFLOW_ASSETS_ROOT` neither overrides nor gates it.
+Only the ordinary CLI selects its lease root through that required variable.
+Keep these selection paths separate while sharing layout validation. Android
+requests require a JSON boolean `stdinPresent`; false requires zero pipe bytes.
+Python run uses request-only input, so neither false nor explicitly empty true
+falls back to project `input.txt`. Analyze/compile accept empty pipes with either
+boolean and reject nonempty bytes before creating artifacts or starting the VM.
+
+### Android request parsing
+
+`parse_json` preserves each valid JSON number as `Json::Kind::number` with its
+exact `number_lexeme`. It does not convert to double or impose integer-field
+ranges during parsing. `validate_envelope` checks the closed top-level key set
+and required protocol/session/lease before the driver emits accepted.
+`validate_request` then checks required semantic fields and action options.
+Missing semantic fields must not prevent correlation of an otherwise trusted
+envelope. Reject duplicate decoded object keys at every depth before correlation.
+
+Lease packageName follows amendment 5 after JSON decoding: fullmatch
+`[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+` at 3..223 ASCII bytes.
+No case folding, trimming, keyword blacklist or per-segment limit. Malformed,
+missing or wrong-type values reject before accepted. A valid different package
+passes syntax validation and is echoed exactly. Next owns catalog and installed
+identity checks; the host/Core compares the echoed lease with its expected lease.
+Do not restore a fixed Python-package equality check inside the driver.
+
+Integer-only semantic fields require integer lexical grammar and exact signed
+int64 conversion, then their field range. JSON `-0`, `1000.0`, `1e3` and integers
+outside int64 remain syntactically valid; timeout validation rejects them after
+accepted. Lease `longVersionCode` remains a string matching `[1-9][0-9]{0,18}`
+with value at most `9223372036854775807`. Zero and leading zeroes are invalid.
+The lease ABI must equal the actual compiled driver ABI; the other supported
+ABI still fails before accepted. Valid JSON escaped NUL in entry or argv must
+reach semantic validation and fail after accepted. Correlation/lease strings
+with NUL fail before accepted. Keep the capability-document NUL ban separate.
+Entry paths have a 240 UTF-8 byte limit and reject absolute/drive prefixes,
+colon, backslash, U+0000..U+001F, U+007F, empty/dot/dotdot segments and links.
+The compiler interns the full canonical entry path as its source name. Set
+`MICROPY_QSTR_BYTES_IN_LEN=2` in both the maintained and tracked embedding port
+headers: the project root plus a valid 240-byte entry exceeds the upstream
+one-byte length limit. Preserve absolute argv0, __file__ and traceback names.
+The generated QDEF tables store numeric lengths, and persistent-code qstr
+lengths use variable-length integers; widening the in-memory length type does
+not change the .mpy version or C bridge ABI. Rebuild the common app runtime;
+drivers continue importing its exact final APK bytes.
+
+Next owns the complete private project snapshot, including unsaved source and
+relative dependencies, and its 32 MiB/4096-file/64-component ceilings. The driver
+consumes the existing projectRoot and entry fields. Do not add snapshot-limit
+wire fields or count separately inventoried SDK assets in those host limits.
+Next retains snapshot/assets leases until owned process and stream cleanup.
+Cooperating snapshot immutability does not isolate malicious same-UID writes.
 
 `input()`, `sys.stdin` and `sys.stdin.buffer` share the finite HAL cursor.
 `input()` returns `CHAR_CTRL_D` on exhausted input so upstream raises EOFError;
@@ -115,6 +216,15 @@ use the same upstream importer; source files are unnecessary after compilation.
 File format/version and integer-width compatibility are enforced by upstream.
 Keep both port configs and generated qstr headers synchronized; do not edit
 upstream serializer or invent a different bytecode format.
+
+The PIE adapter emits a reusable `micropython-bytecode` descriptor only after
+checking the complete four-byte header: `M`, format version 6, feature/native
+architecture byte 0, and small-int width 63. Both supported Android ABIs use
+64-bit pointer-width integers and upstream object representation A. Read all
+four bytes with short-read/EINTR handling before declaring `abi:none`; the
+suffix or magic/version alone does not establish this contract. Hash and size
+the completed borrowed output object, then prove source-free rerun on a hosted
+runner. Revisit this check when the pinned runtime or object layout changes.
 
 The tools page discovers .py/.mpy and exposes compile/stop commands. Compilation
 saves a sibling .mpy and refreshes the file list. Source-only commands are
@@ -212,6 +322,17 @@ window. Task evidence must identify the actual source and artifact tested.
 | Invalid mode | `ValueError` |
 | Directory passed to `open` | `OSError: EISDIR` |
 | Native module missing | Probe unavailable / `QFLI_PY_MODULE_MISSING` |
+| Invalid options or ambiguous source/bytecode inputs | Exit 1 before VM launch; returned diagnostic |
+| Callback-mode runtime exception | Nonzero exit; exception bytes through stderr callback |
+| Borrowed artifact exceeds byte limit | Exit 1; caller retains FD and discards partial output |
+| Borrowed bytecode pathname replaced after open | Load the original FD object; never reopen pathname |
+| Options pre-start cancellation | Exit 130; returned diagnostic, no source side effect |
+| Invalid JSON/Unicode, duplicate decoded keys, unknown envelope/lease keys | Empty stdout, fixed stderr diagnostic at most 4096 bytes including LF, exit 2 |
+| Missing/wrong-type protocol/session/lease or invalid lease value | Same fixed preaccept rejection, no action side effect |
+| Trusted envelope with missing/wrong-type semantic field | Accepted with exact lease, then correlated bad_request |
+| Valid fractional/exponent/overflow timeout token | Accepted then bad_request, no numeric coercion |
+| Otherwise supported ABI differs from compiled driver | Fixed preaccept rejection, exit 2 |
+| Escaped NUL in entry/argv | Accepted then bad_request, no VM or artifact side effect |
 
 ## 5. Good / Base / Bad Cases
 
@@ -220,6 +341,14 @@ window. Task evidence must identify the actual source and artifact tested.
 - Base: `print(42)` returns `42\n`; a bare `42` returns no output.
 - Bad: `open('../outside.txt', 'w')` fails; syntax checking
   `open('new.txt', 'w')` must not create the file.
+- Good: options compile into a fresh caller-owned FD outside the project;
+  Python `open` remains confined to its existing project boundary.
+- Bad: using zero-initialized unused FDs or decoding callback bytes with strlen
+  confuses stdin ownership and loses binary output after NUL.
+- Good: timeout token `1000` passes semantic validation; `1000.0` and `1e3`
+  parse successfully but receive accepted then bad_request.
+- Bad: malformed `01` fails before accepted; lease string `"0"` also fails
+  before accepted. Lease string `"9223372036854775807"` is in range.
 - Unsupported: CPython extension modules, pip, `os`, networking,
   `encoding/errors/newline` arguments and interactive stdin.
 
@@ -231,9 +360,46 @@ window. Task evidence must identify the actual source and artifact tested.
   after both successful and exceptional runs.
 - Include finite stdio EOF, shared input/text/binary cursor, stderr routing,
   integer-exit overflow and subsequent successful execution.
+- Queued debugger cancellation tests must establish ordinary-VM lock ownership
+  with an in-VM ready/release handshake. A fixed sleep and the debugger's
+  `running` admission event do not prove the holder is still executing. Request
+  stop while the holder remains live, release it before joining the queued
+  worker, and assert ordinary exit 0, debug exit 130, one stopped terminal and
+  no entry side effect. Failure cleanup must release and join both workers.
+- `native/tests/toolchain_runtime.c` runs after smoke with the same real runtime
+  source list on hosted Linux. Assert raw NUL/invalid-UTF-8/CRLF I/O, explicit
+  source length, callback output beyond legacy capacity, program argv, import
+  priority/reset, nonexecuting compile and independent output roots. Verify
+  zero/bounded artifact writes, original-bytecode-FD execution after pathname
+  replacement, caller FD retention on malformed bytecode, cancellation and
+  repeated legacy descriptor cleanup. Never run this suite locally.
 - Android: build APK, inspect all ABI libraries and 16 KiB ELF/ZIP alignment,
   install on emulator, verify all debug JNI self-checks and an editor project
   that imports a helper, consumes `input.txt` and writes a project file.
+- `native/toolchain/tests/protocol_test.py` checks the real PIE/runtime pair on
+  hosted Linux. The owned-group stop case retains driver/worker pidfds, proves
+  inherited session/group identity, pipe EOF and worker reaping, then restores
+  subreaper state. This is component evidence; it does not satisfy the separate
+  Next-UID foreign-directory, signer-set, API 29 or actual 16 KiB device gates.
+- For Unicode argv transport, print the individual string and assert its exact
+  UTF-8 value. MicroPython list/string repr escapes non-ASCII code points; list
+  repr checks cover structure and argument positions, not raw text rendering.
+- Primitive tests compare exact number lexemes, including huge integers and
+  exponent spellings. Protocol tests independently assert empty stdout/fixed
+  stderr/exit 2 for structural failures and accepted plus one correlated error
+  for semantic failures, with no sentinel or artifact. Cover missing/type
+  matrices, nested escaped duplicate keys, lease range endpoints and UTF-8 entry
+  byte limits. Preserve the existing real VM, CLI, bytecode and cleanup corpus.
+- Explicitly test the other supported ABI, not only an unsupported ABI. Cover
+  escaped NUL in entry and argv with accepted/error correlation, plus NUL in a
+  correlation field with the fixed preaccept diagnostic.
+- Traverse absolute and relative directory components with
+  `O_PATH|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC`. Android private paths have ancestors
+  that permit search without directory reads. Keep regular-file I/O flags and
+  final ownership/mode checks separate from directory traversal. The hosted
+  regression must run as nonroot, prove `O_RDONLY` fails with `EACCES` on `0111`
+  ancestors, then exercise real run, compile and CLI plus link rejection.
+  Restore fixture permissions before cleanup. A root-only pass is not evidence.
 - Keep JNI result/native classes and constructor with `@Keep`; verify an
   installed release APK after shrinking. Supply the self-check class for all
   three Android variants; only debug executes it.
@@ -262,6 +428,11 @@ window. Task evidence must identify the actual source and artifact tested.
 
 ## 7. Wrong vs Correct
 
+Wrong: reject all fractions in the JSON decoder or round `1e3` into timeout
+1000. Correct: preserve the token, establish envelope correlation, then reject
+noninteger lexical forms at semantic validation. Capability canonicalization
+has its own no-floats rule and must not define the request JSON grammar.
+
 ```c
 // Wrong: script expressions are echoed as REPL results.
 module_fun = mp_compile(&parse_tree, source_name, true);
@@ -273,6 +444,10 @@ if (!compile_only) mp_call_function_0(module_fun);
 Closing only files explicitly closed in Python leaks descriptors between
 VM invocations. Always call `qfli_py_file_end()` before `mp_deinit()` on
 normal and exceptional completion.
+
+Wrong: pass an already-open `.mpy` back through `realpath` or `/proc/self/fd`
+and claim pinned identity. Correct: use the borrowed FD reader directly, with
+`close_fd=false`, then let the caller close it after synchronous completion.
 
 Wrong: use upstream MCU stdio unchanged with finite stdin; it returns requested
 read size even after `mp_hal_stdin_rx_chr()` returns -1. Correct: return the

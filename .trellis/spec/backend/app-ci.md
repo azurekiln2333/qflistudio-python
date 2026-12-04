@@ -172,3 +172,148 @@ Correct: repeat the release HAP parameters and require full payload identity.
 Wrong: execute Flutter restore or native smoke tests in a migrated checkout.
 Correct: edit source locally, publish through the approved gate and validate
 on hosted runners while retaining portable progress and small cloud evidence.
+
+## 8. Android Python toolchain staging
+
+### Scope / Trigger
+
+Apply to `app-android.yml`, `tool/ci/toolchain_package.py` and
+`android/toolchain/build.gradle.kts`. The current path produces runner-local
+diagnostic staging. It does not implement candidate, gate or promotion receipts.
+
+### Signatures
+
+Hosted helper commands use these inputs:
+
+```text
+toolchain_package.py stage --app-apk APK --stdlib DIR --capabilities JSON --stage DIR --version VERSION --version-code CODE
+toolchain_package.py prepare --stage DIR --capabilities JSON --driver-root DIR
+toolchain_package.py inspect --stage DIR --apk APK --app-apk SOURCE_APK --capabilities JSON --readelf TOOL --aapt2 TOOL --zipalign TOOL
+toolchain_package.py diagnostics --stage DIR --diagnostic-root DIR
+apk_zip_profile.py --apk APK --output JSON
+fetch_public_classifier.py --output-dir DIR --metadata JSON
+```
+
+Run with `python3 -B` on the hosted runner. Gradle `:toolchain:assembleRelease`
+requires `qfliToolchainStage` as an absolute existing module directory plus
+`qfliToolchainVersion`, `qfliToolchainVersionCode` and `qfliToolchainCompileSdk`.
+
+### Contracts
+
+- Install and select Android build-tools 35.0.0 explicitly for ordinary-app and
+  extension inspection. Use its apksigner, aapt2, zipalign and apksigner.jar with
+  JDK 17; selecting the latest installed directory is not an immutable tool
+  choice. ANDROID_HOME and ANDROID_SDK_ROOT must resolve to one SDK. This is
+  the accepted release classifier's tool prerequisite, not classifier execution
+  or a contract payload-inventory receipt.
+- Build the ordinary app first. Extract `lib/<abi>/libqfli_py.so` from that
+  same-run APK for `arm64-v8a` and `x86_64`. Import those bytes through
+  `QFLI_PY_RUNTIME_LIBRARY`; never rebuild or strip the extracted runtime.
+- Strip only `libqfli_toolchain.so` and `libqfli_python.so` before `prepare`
+  computes inventories. Gradle keeps all staged `.so` bytes with
+  `keepDebugSymbols` and legacy JNI packaging. The final universal APK must
+  match all six native member sizes/hashes and each source-APK runtime byte.
+- Canonical `toolchain/capabilities.json` supplies both profiles and Android
+  metadata. The lease contains `capabilities.json` and `stdlib/`, with exactly
+  ten hash-verified modules and five declared metadata/license files. Keep
+  `assetsRoot/stdlib` and every `source.assetPath` aligned. Inventory final bytes.
+- Canonical capability strings follow Next amendment 3 recursively: short JSON
+  escapes for U+0008/0009/000A/000C/000D and lowercase unicode escapes for other
+  permitted controls. Quote/backslash are escaped; slash, DEL, U+2028/U+2029 and
+  supplementary scalars remain literal UTF-8. Reject NUL, invalid Unicode,
+  decoded duplicate keys and fractional/exponent numbers. Sort keys by Unicode
+  scalar value, retain array order, perform no Unicode normalization, and emit
+  neither BOM nor final LF. Python nonquery descriptors forbid queryModes.
+- The pure module ID is `com.azurekiln.qfli.pyflow.toolchain`, minimum API 29.
+  Disable generated BuildConfig and resource values, and enable release R8
+  shrinking to remove unused generated resource classes. Javac `NO-SOURCE`
+  does not exclude AGP's generated R bytecode from the DEX inputs. Keep the
+  final APK no-DEX assertion; never delete DEX entries after packaging.
+  Require one direct application, boolean `hasCode=false` and
+  `extractNativeLibs=true`, no application class, components or permissions.
+  Parse aapt2 element ownership. Match each metadata name/value on one unique
+  application child; substring matches across different nodes are invalid.
+  Normalize only the exact Android namespace URI. Accept the `android:` alias
+  only within an explicit binding to that URI, and reject duplicate attributes
+  after normalization. AAPT2 prints attribute namespace URIs independently of
+  declared prefix names; fixtures must cover that actual printer representation.
+  Accept literal booleans or TYPE_INT_BOOLEAN `0x12`; integer/string zero is
+  not false, and a conflicting Raw boolean is invalid.
+  On manifest validation failure, retain the failed result and print at most
+  200 lines / 32 KiB of the raw aapt2 dump, with an explicit truncation marker.
+- Keep the output diagnostic-only until reviewed green Core, Next reusable
+  gate, upload-wrapper and verifier revisions are pinned and same-run/attempt
+  candidate, gate and unchanged-member promotion are wired. Diagnostics set
+  `releaseEligible=false`, `publication=blocked` and write
+  `DIAGNOSTIC-SHA256SUMS`; these are not contract provenance or a release gate.
+- Observe the inspected toolchain APK's raw central-directory and local-header
+  metadata with `apk_zip_profile.py`. Retain entry order, duplicates, explicit
+  directories and all META-INF members. Bind the observations to unchanged
+  full-APK bytes. This bounded classic-ZIP profile performs no decompression,
+  signature classification or canonical payload-inventory acceptance.
+  Write its JSON under `QFLI_CI_LOG_DIR`, outside the strict diagnostic staging
+  root, for the existing `app-android-evidence` upload. Keep the APK itself in
+  runner-temporary storage. A profile is format evidence only; adoption of the
+  canonical adapter and real signed-APK compatibility require separate review.
+- On a trusted main push, acquire the two public classifier files at
+  `a41ff44c81426da2fd8f0ace5d152984e6bbad8c` from the public GitHub API.
+  Verify repository/owner IDs, commit endpoint, path, blob SHA-1, byte size and
+  SHA-256 before writing either source. Use exclusive creation, enforce mode0600
+  on POSIX, keep sources under runner temp and put metadata in the evidence
+  directory outside the source directory. No credentials or source upload.
+  Source acquisition does not execute the CLI or adopt canonical inventory.
+
+### Validation & Error Matrix
+
+| Condition | Required result |
+| --- | --- |
+| Runtime differs from source APK, even with updated inventory | Reject |
+| Missing/extra/changed native or lease member | Reject before publication |
+| Wrong ELF machine, PIE/interpreter/dependency or 16 KiB alignment | Reject |
+| Wrong boolean type, metadata node, component or permission | Reject |
+| Missing green integration pins or promotion wiring | Retain diagnostic-only scope |
+| Canonical string bytes or scalar key order differ from frozen vectors | Reject conformance |
+| queryModes on run/analyze/compile | Reject the capability document |
+
+### Good / Base / Bad Cases
+
+Good: inspect final APK bytes against post-strip driver inventories and the
+original app runtime. Base: stage one unsigned two-ABI APK for diagnostics.
+Bad: relabel diagnostic checksums as an accepted toolchain release.
+
+### Tests Required
+
+Hosted `tool/ci/*_test.py` discovery runs `toolchain_package_test.py` once on
+each check host. Cover raw runtime identity despite updated inventory, exact
+lease layout, member tampering, ELF constraints, typed/literal booleans,
+exact namespace identity and scoped aliases, normalized attribute duplicates,
+node-local metadata, forbidden components, bounded manifest diagnostics and
+diagnostic receipt separation.
+Run `apk_zip_profile_test.py` through the same hosted discovery on both hosts.
+Use independently constructed ZIP records to verify raw local/central fields,
+padding, duplicate and directory preservation, truncation and resource bounds,
+input immutability and output alias rejection. The actual AGP-produced APK
+profile supplies observations that synthetic records cannot establish.
+Run `fetch_public_classifier_test.py` through the same discovery on both hosts.
+Mock the actual repository root, `/commits/<sha>` and Contents URLs. Include
+the required commit `url`; its optional `repository` is absent in the real
+response. Compute fixture Git blob hashes independently. Exercise wrong
+identity, response bounds, source tampering, exclusive output and rollback.
+Execute all four frozen primitive vectors from
+`tool/ci/fixtures/capability-canonical-vectors.json`, comparing actual canonical
+bytes, authored strings, length, hex and SHA-256. Exercise rejection through the
+strict loader and canonicalizer, including invalid UTF-8, lone surrogates, NUL,
+decoded duplicate keys and fraction/exponent tokens. The exact fixture source is
+Next `2ceb001003b4185b01544242116bb7fb0d07e1e4`, path
+`.trellis/tasks/12-02-cross-app-toolchains/research/capability-canonical-vectors.json`,
+Git blob `e08296014837f5095f462db3e62af126d8a6bb85`. These primitive objects are
+not capability documents. Test queryModes rejection on all three Python actions;
+do not introduce a SQL query implementation for a shared descriptor constraint.
+Real package inspection uses `llvm-readelf`, `aapt2` and `zipalign -c -P 16`.
+It does not establish Next-UID execution, signer-set equality or device behavior.
+
+### Wrong vs Correct
+
+Wrong: strip every staged library, hash the result and call it the app runtime.
+Correct: preserve extracted runtime bytes, finalize only the new PIE drivers,
+then compare the final APK with both inventory and source APK.

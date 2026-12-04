@@ -1,0 +1,30 @@
+{
+  "id": "cross-app-toolchains",
+  "name": "cross-app-toolchains",
+  "title": "Deliver Python cross-app runtime and toolchain packages",
+  "description": "Implement the Python boundary of the approved frozen Next contract.",
+  "status": "in_progress",
+  "dev_type": "fullstack",
+  "scope": "toolchains",
+  "priority": "P1",
+  "creator": "lichengyu",
+  "assignee": "lichengyu",
+  "createdAt": "2026-12-02",
+  "completedAt": null,
+  "branch": "feat/cross-app-toolchains-20261202",
+  "base_branch": "main",
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "meta": {
+    "contract_repo": "azurekiln2333/qflistudio-next",
+    "contract_sha": "67b384e0be946af43796852ceb920f15ee0b5c42",
+    "contract_design_blob": "40c81bc0e2da3c9339ecaab8c0069627d92c637a",
+    "previous_contract_sha": "bd9a9e5fd29ed2fbdaef3309efb719ea43fcbfcd",
+    "original_contract_sha": "8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c",
+    "contract_path": ".trellis/tasks/12-02-cross-app-toolchains/design.md",
+    "baseline_sha": "893badd6f40a71a993159e8496faecda2b80102c",
+    "core_implementation_sha": null
+  },
+  "notes": "User approved this task and implementation after contract freeze. Freeze ACK sent; Core integration waits for its reviewed green implementation. Root coordinates Git and hosted validation."
+}
