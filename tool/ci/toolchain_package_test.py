@@ -398,6 +398,21 @@ class ToolchainPackageTests(unittest.TestCase):
                 with self.assertRaises(package.PackageError):
                     self.inspect_candidate()
 
+    def test_inspect_rejects_nonempty_asset_archives(self):
+        manifest_path = self.stage_root / "module/assets/qfli-toolchain/manifest.json"
+        manifest = package.load_json(manifest_path)
+        manifest["assets"]["archives"] = [{
+            "id": "unused", "assetPath": "qfli-toolchain/unused.zip", "abi": "common",
+            "size": 1, "sha256": "0" * 64,
+        }]
+        manifest_path.write_bytes(package.canonical_json(manifest))
+        self.prepared["manifestSha256"] = package.sha256_file(manifest_path)
+        (self.stage_root / "prepared.json").write_bytes(package.canonical_json(self.prepared))
+        self.make_apk(self.apk)
+        with self.assertRaisesRegex(package.PackageError, "^Python candidate must not declare asset archives$"):
+            self.inspect_candidate()
+        self.assertFalse((self.stage_root / "inspect").exists())
+
     def test_runtime_source_identity_is_not_satisfied_by_inventory_hash_alone(self):
         self.make_apk(self.apk)
         with zipfile.ZipFile(self.app_apk, "w") as archive:

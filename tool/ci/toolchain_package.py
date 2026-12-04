@@ -708,6 +708,8 @@ def inspect(args: argparse.Namespace) -> None:
     prepared = load_json(stage_root / "prepared.json")
     manifest_path = stage_root / "module/assets/qfli-toolchain/manifest.json"
     manifest = load_json(manifest_path)
+    if manifest["assets"]["archives"] != []:
+        fail("Python candidate must not declare asset archives")
     if sha256_file(manifest_path) != prepared["manifestSha256"]:
         fail("generated manifest bytes changed after module preparation")
     with zipfile.ZipFile(apk_path, "r") as apk, zipfile.ZipFile(app_apk, "r") as source_apk:
