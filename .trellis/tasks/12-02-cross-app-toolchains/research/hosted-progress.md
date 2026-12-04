@@ -314,9 +314,11 @@ remain pending.
 
 ## Current component PR status — 2026-12-04
 
-Current PR source head is `31fdc998523df2eb6b9fb580feb8a1351beec9a2`.
-Native Apple run `47242086636` completed successfully; all nine PR workflows
-for this head are green.
+Current PR source head is `416ae7d247e0ea704c6dec3102a165e1ba600836`.
+The documentation update triggered a fresh PR validation. At this record,
+seven workflows completed successfully and Native Apple plus App Apple remain
+queued. The prior source head `31fdc998523df2eb6b9fb580feb8a1351beec9a2`
+had all nine workflows green, including Native Apple run `47242086636`.
 
 ### Historical amendment 5 implementation head
 

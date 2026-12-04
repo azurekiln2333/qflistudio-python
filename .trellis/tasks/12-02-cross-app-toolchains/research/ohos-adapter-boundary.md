@@ -27,15 +27,16 @@ an OHOS executable or a second receiver implementation. Keep OHOS unavailable
 until Core supplies its reviewed green receiver SHA/API and the integrated
 receiver passes its gates. Python has no preview action.
 
-- Inspected app HEAD: `80dd5c2fafb8717d7e569f4f839acf4a521151d5`.
+- Historical inspected app HEAD: `80dd5c2fafb8717d7e569f4f839acf4a521151d5`.
   Task status is `in_progress`; the adjacent `task.json:19-26` records the frozen
   contract and a null `core_implementation_sha`.
-- Authoritative contract: Next commit
+- Historical contract used for this source research: Next commit
   `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c`,
   `.trellis/tasks/12-02-cross-app-toolchains/design.md`, blob
   `b7383a70080e4b1b68de7a11bd3cecfbb5801691`. Read with `git show` at that
   revision, not Next's amended working copy. Below, **Contract Lx-Ly** refers
-  only to that blob.
+  only to that historical blob. Current implementation follows the amendment 5
+  pin recorded above.
 - This is source research, not runtime acceptance. No local dynamic validation,
   Git mutation, CI dispatch or private-history access was performed. No new run
   ID, package artifact or signing result is claimed.
