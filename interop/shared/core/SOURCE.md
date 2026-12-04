@@ -50,17 +50,27 @@ The public receiver barrel is
 admission and cleanup, Want routing, OS grants, and Python execution remain
 application integration work.
 
-## Remaining coordinator work
+## Hosted source validation
 
-Publish these explicit files through a source-only PR. Validate exact inventory,
-file hashes, manifest bytes, and source identities on GitHub-hosted runners.
+The app-check workflow includes `interop/**` in both push and pull-request
+filters. On Linux and Windows it runs this read-only command before Flutter
+setup:
+
+```sh
+python3 -B tool/ci/verify_core_receiver.py
+```
+
+The verifier pins the accepted manifest digest independently of the imported
+metadata. It rejects changed provenance bytes, missing or extra files, linked
+entries, and source length or hash drift. Hosted negative tests exercise these
+failures through the existing `tool/ci/*_test.py` discovery. The corresponding
+`.gitattributes` rule disables text conversion for the receiver source directory,
+so Windows checks the same raw bytes as Linux.
+
 Core's sync helper fixes its consumer destination at `interop/shared/core`; this
-handoff uses the nested source directory recorded above. A hosted check must use
-that explicit mapping rather than applying the helper to the application root
-and silently producing a second copy.
+handoff uses the nested source directory recorded above. The verifier checks
+that explicit directory. Do not run the helper against the application root
+and silently produce a second copy.
 
-The existing app-check workflow discovers `tool/ci/*_test.py`, but this handoff
-adds no verifier and changes no workflow. Its path filters do not currently
-include `interop/**`. Hosted validation and future source-only change coverage
-remain coordinator-owned. No runtime, device, signing, or release acceptance is
-claimed by this source copy.
+Source verification does not establish runtime, device, signing, or release
+acceptance. Python dependency adoption and receiver integration remain separate.

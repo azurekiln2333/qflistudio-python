@@ -16,3 +16,6 @@ tool/ci/** text eol=lf
 
 # Hash-verified bundled Python sources must keep their published LF bytes.
 assets/python_stdlib/**/*.py text eol=lf
+
+# Imported Core receiver files and provenance preserve exact accepted Git bytes.
+interop/shared/core/ohos/receiver/v1/** -text
