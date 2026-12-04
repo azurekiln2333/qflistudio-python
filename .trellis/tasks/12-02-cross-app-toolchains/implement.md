@@ -18,6 +18,11 @@ isolated worktree and must preserve each other's changes.
    snapshot preparation/limits owned by Next and cover search-only ancestors.
    Apply amendment 3 at 2ceb001003b4185b01544242116bb7fb0d07e1e4: prove compiled
    ABI mismatch rejects before accepted and escaped semantic NUL rejects after it.
+   Apply amendment 5 at 67b384e0be946af43796852ceb920f15ee0b5c42: validate
+   decoded package syntax at 3..223 ASCII bytes and echo valid differing names.
+   Cover raw/escaped boundaries, malformed closed leases and correlated semantic
+   failures. Keep Next identity checks distinct from driver syntax validation.
+   Amendment 4 opaque IDs retain their separate visible-ASCII grammar.
 3. Add pure universal Android packaging, exact producer/provenance, inventory and
    package inspection. Follow the frozen candidate/gate/promotion record schema.
    Execute the four frozen canonical capability vectors on hosted runners and
@@ -30,8 +35,10 @@ isolated worktree and must preserve each other's changes.
    Do not substitute shell-only or own-app execution for the integration gate.
 6. Review each change, commit explicit files, push the feature branch and keep the
    PR open until every required exact-head run passes. Read failed logs with gh.
-7. Merge only green source, validate main, update specs/evidence, archive the task,
-   remove merged branch refs and move the detached worktree into the recycler.
+7. Merge only green source, validate main, update specs/evidence, remove merged
+   branch refs and move the detached worktree into the recycler. Retain this task
+   in progress until external integration gates pass; component merge is not
+   task completion or publication acceptance.
 
 No local build/test/analyzer/install/formatter/generator or artifact download.
 Static reads and allowed text checks only. Unknown Core/Next implementations are

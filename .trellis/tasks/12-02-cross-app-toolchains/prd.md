@@ -1,8 +1,8 @@
 # Python cross-app toolchains
 
 User-approved on December 2, 2026. This follows the completed product rollout.
-The current immutable Next contract is amendment 3,
-`2ceb001003b4185b01544242116bb7fb0d07e1e4`,
+The current immutable Next contract is amendment 5,
+`67b384e0be946af43796852ceb920f15ee0b5c42`,
 `.trellis/tasks/12-02-cross-app-toolchains/design.md`. Its schema is authoritative.
 The original approval used `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c`.
 

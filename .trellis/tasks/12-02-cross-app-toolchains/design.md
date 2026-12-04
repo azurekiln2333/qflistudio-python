@@ -1,8 +1,10 @@
 # Python adapter design
 
-The Next revision-1 amendment-3 contract is frozen at
-`2ceb001003b4185b01544242116bb7fb0d07e1e4`. Its design blob is
-`8117175f49c174d190b340e29d4851a4bc8dba34`. Amendment 2 at
+The Next revision-1 amendment-5 contract is frozen at
+`67b384e0be946af43796852ceb920f15ee0b5c42`. Its design blob is
+`40c81bc0e2da3c9339ecaab8c0069627d92c637a`. Amendment 4 at
+`bd9a9e5fd29ed2fbdaef3309efb719ea43fcbfcd`, amendment 3 at
+`2ceb001003b4185b01544242116bb7fb0d07e1e4`, amendment 2 at
 `9e74ae678acf87573700161c38bc83e4aa09334f`, amendment 1 at
 `a22773e89f6a04bfcb3006342c10da84fd1217cb` and the original freeze
 `8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c` remain historical. This document selects local
@@ -153,8 +155,21 @@ before accepted. A different supported ABI is still an invalid lease. Escaped
 NUL in semantic entry/argv strings survives JSON parsing and receives accepted
 then bad_request. NUL in protocol/session/lease remains a preaccept failure.
 Capability strings retain their separate NUL ban. Preview HTTP ownership,
-preserved-binary acquisition and signature-member classification remain outside
-the frozen implementation scope.
+preserved-binary acquisition and canonical ZIP inventory remain separate gates.
+The accepted public signature classifier transport does not close those gates.
+
+Amendment 4 requires decoded engine, archive ID and artifact ID to fullmatch
+`[\x21-\x7e]{1,64}`. They are opaque exact identities. Python's fixed emitted
+IDs meet that grammar and are not derived into paths, URIs or shell commands.
+
+Amendment 5 validates decoded lease packageName with the complete ASCII grammar
+`[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+`, 3..223 UTF-8 bytes.
+Decode escapes before matching and counting. Preserve spelling and case without
+trimming, normalization, segment caps or keyword filtering. Invalid syntax or
+type fails before accepted. A valid different package is accepted and echoed
+exactly; installed identity and catalog checks remain Next-owned. The host/Core
+compares the first accepted lease with its registered expected lease. Existing
+compiled-ABI, positive-int64 version, digest and session checks remain intact.
 
 The Next-owned reusable Android gate interface is specified in amendment 1;
 its immutable green implementation is pending, as is the Core receiver revision.

@@ -155,6 +155,14 @@ and required protocol/session/lease before the driver emits accepted.
 Missing semantic fields must not prevent correlation of an otherwise trusted
 envelope. Reject duplicate decoded object keys at every depth before correlation.
 
+Lease packageName follows amendment 5 after JSON decoding: fullmatch
+`[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+` at 3..223 ASCII bytes.
+No case folding, trimming, keyword blacklist or per-segment limit. Malformed,
+missing or wrong-type values reject before accepted. A valid different package
+passes syntax validation and is echoed exactly. Next owns catalog and installed
+identity checks; the host/Core compares the echoed lease with its expected lease.
+Do not restore a fixed Python-package equality check inside the driver.
+
 Integer-only semantic fields require integer lexical grammar and exact signed
 int64 conversion, then their field range. JSON `-0`, `1000.0`, `1e3` and integers
 outside int64 remain syntactically valid; timeout validation rejects them after

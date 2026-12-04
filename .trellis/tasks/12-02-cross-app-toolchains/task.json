@@ -18,9 +18,9 @@
   "parent": null,
   "meta": {
     "contract_repo": "azurekiln2333/qflistudio-next",
-    "contract_sha": "2ceb001003b4185b01544242116bb7fb0d07e1e4",
-    "contract_design_blob": "8117175f49c174d190b340e29d4851a4bc8dba34",
-    "previous_contract_sha": "9e74ae678acf87573700161c38bc83e4aa09334f",
+    "contract_sha": "67b384e0be946af43796852ceb920f15ee0b5c42",
+    "contract_design_blob": "40c81bc0e2da3c9339ecaab8c0069627d92c637a",
+    "previous_contract_sha": "bd9a9e5fd29ed2fbdaef3309efb719ea43fcbfcd",
     "original_contract_sha": "8be1e97651bd7a3ebd64e1ef2018bd5328b8ee5c",
     "contract_path": ".trellis/tasks/12-02-cross-app-toolchains/design.md",
     "baseline_sha": "893badd6f40a71a993159e8496faecda2b80102c",

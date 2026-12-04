@@ -103,6 +103,26 @@ bool version(const std::string& value) {
        value.find_first_not_of("0123456789")!=std::string::npos) return false;
     return value.size()<19 || value<="9223372036854775807";
 }
+bool package_name(const std::string& value) {
+    if(value.size()<3 || value.size()>223) return false;
+    const auto letter=[](unsigned char c) {
+        return (c>='A' && c<='Z') || (c>='a' && c<='z');
+    };
+    const auto continuation=[&](unsigned char c) {
+        return letter(c) || (c>='0' && c<='9') || c=='_';
+    };
+    std::size_t position=0;
+    std::size_t segments=0;
+    for(;;) {
+        if(position==value.size() || !letter(static_cast<unsigned char>(value[position]))) return false;
+        ++position;
+        while(position<value.size() && continuation(static_cast<unsigned char>(value[position]))) ++position;
+        ++segments;
+        if(position==value.size()) return segments>=2;
+        if(value[position]!='.') return false;
+        ++position;
+    }
+}
 void require_envelope_keys(const Json& value) {
     if(value.kind!=Json::Kind::object) throw JsonError("Expected a request object");
     const std::set<std::string> allowed{
@@ -249,7 +269,7 @@ Request validate_envelope(const Json& json) {
     const auto release=text(lease.at("longVersionCode"));
     const auto abi=text(lease.at("abi"));
     const auto digest=text(lease.at("manifestSha256"));
-    if(package!="com.azurekiln.qfli.pyflow.toolchain" || !version(release) ||
+    if(!package_name(package) || !version(release) ||
        abi!=QFLI_TOOLCHAIN_ABI || !hex(digest,64)) throw JsonError("Invalid pinned lease identity");
     r.lease_json="{\"packageName\":"+json_quote(package)+",\"longVersionCode\":"+json_quote(release)+
         ",\"abi\":"+json_quote(abi)+",\"manifestSha256\":"+json_quote(digest)+"}";

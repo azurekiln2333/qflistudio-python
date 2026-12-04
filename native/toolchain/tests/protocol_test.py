@@ -679,8 +679,107 @@ class ProtocolTests(unittest.TestCase):
                 self.assertFalse(list(self.output.iterdir()))
                 self.assertFalse((self.project / "sentinel").exists())
 
+    def test_lease_package_name_decoded_grammar_and_exact_echo(self):
+        # A46 checks request syntax; Next owns catalog and installed identity.
+        packages = ("a.b", "a.B", "A.B0_", "com.Example_tool.V2", "a.class",
+                    "com.azurekiln.qfli.pyflow", "a." + "a" * 220, "a." + "a" * 221)
+        for package in packages:
+            for escaped in (False, True):
+                with self.subTest(packageName=package, escaped=escaped):
+                    with self.accepted_lease(packageName=package) as lease:
+                        raw = None
+                        if escaped:
+                            encoded = json.dumps(self.request, separators=(",", ":"))
+                            spelling = "".join(r"\u%04x" % ord(char) for char in package)
+                            raw = encoded.replace(
+                                '"packageName":' + json.dumps(package),
+                                '"packageName":"' + spelling + '"', 1).encode("utf-8")
+                            self.assertIn(b"\\u", raw)
+                            self.assertEqual(json.loads(raw)["lease"], lease)
+                        process, frames = self.invoke(raw=raw)
+                        self.assertEqual(process.returncode, 0)
+                        self.assertEqual(process.stderr, b"")
+                        self.assertEqual(frames[0]["lease"], lease)
+                        self.assertEqual([frame["event"] for frame in frames
+                                          if frame["event"] != "stdout"], ["accepted", "done"])
+                        self.assertEqual(self.text(frames), "42\n")
+                        self.assertFalse(list(self.output.iterdir()))
+
+    def test_lease_package_name_malformed_type_and_missing_preaccept(self):
+        self.source("open('sentinel','w').close()\n")
+        values = ("", "a", "ab", "android", ".a.b", "a.b.", "a..b",
+                  "1a.b", "_a.b", "a.1b", "a._b", "a.$b",
+                  "a.b-c", "a.b+c", "a.b$c", "a.b/c", "a.b\\c", "a.b:c", 'a.b"c', "a.%62",
+                  " a.b", "a.b ", "a. b", "a.b\t", "a.b\r", "a.b\n",
+                  "a.b\r\n", "a.\x00b", "a.b\x1f", "a.b\x7f",
+                  "é.b", "a.bé", "a.中", "ａ.ｂ", "a．b", "a.😀", "a.b\u2028",
+                  None, 1, 1.5, True, False, [], {})
+        for package in values:
+            request = copy.deepcopy(self.request)
+            request["lease"]["packageName"] = package
+            with self.subTest(packageName=package):
+                self.assertEqual(self.rejected(request), [])
+                self.assertFalse(list(self.output.iterdir()))
+        request = copy.deepcopy(self.request)
+        del request["lease"]["packageName"]
+        self.assertEqual(self.rejected(request), [])
+        self.assertFalse(list(self.output.iterdir()))
+
+    def test_lease_package_name_overlong_raw_and_escaped_preaccept(self):
+        self.source("open('sentinel','w').close()\n")
+        for size in (224, 256):
+            package = "a." + "a" * (size - 2)
+            request = copy.deepcopy(self.request)
+            request["lease"]["packageName"] = package
+            for escaped in (False, True):
+                with self.subTest(bytes=size, escaped=escaped):
+                    raw = None
+                    if escaped:
+                        encoded = json.dumps(request, separators=(",", ":"))
+                        spelling = "".join(r"\u%04x" % ord(char) for char in package)
+                        raw = encoded.replace(
+                            '"packageName":' + json.dumps(package),
+                            '"packageName":"' + spelling + '"', 1).encode("utf-8")
+                        self.assertIn(b"\\u", raw)
+                        self.assertEqual(json.loads(raw)["lease"], request["lease"])
+                    self.assertEqual(self.rejected(request, raw=raw), [])
+                    self.assertFalse(list(self.output.iterdir()))
+
+    def test_lease_package_name_duplicate_decoded_keys_preaccept(self):
+        self.source("open('sentinel','w').close()\n")
+        encoded = json.dumps(self.request, separators=(",", ":")).encode("utf-8")
+        field = b'"packageName":' + json.dumps(self.lease["packageName"]).encode("utf-8")
+        replacements = (b'"packageName":"a.b",' + field,
+                        b'"packageName":"a.b","\\u0070ackageName":' +
+                        json.dumps(self.lease["packageName"]).encode("utf-8"),
+                        b'"packageName":"a.b","packageName":"a.b"')
+        self.assertEqual(encoded.count(field), 1)
+        for replacement in replacements:
+            with self.subTest(duplicate=replacement):
+                self.assertEqual(self.rejected(raw=encoded.replace(field, replacement, 1)), [])
+                self.assertFalse(list(self.output.iterdir()))
+
+    def test_generic_package_keeps_abi_and_semantic_validation_stages(self):
+        self.source("open('sentinel','w').close()\n")
+        with self.accepted_lease(packageName="a.class") as lease:
+            request = copy.deepcopy(self.request)
+            request["lease"]["abi"] = (
+                "x86_64" if lease["abi"] == "arm64-v8a" else "arm64-v8a")
+            self.assertEqual(self.rejected(request), [])
+            self.assertFalse(list(self.output.iterdir()))
+            request = copy.deepcopy(self.request)
+            request["action"] = "format"
+            process, frames = self.invoke(request)
+            self.assertEqual(process.returncode, 1)
+            self.assertEqual(process.stderr, b"")
+            self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+            self.assertEqual(frames[0]["lease"], lease)
+            self.assertEqual(frames[-1]["code"], "unsupported_action")
+            self.assertFalse((self.project / "sentinel").exists())
+            self.assertFalse(list(self.output.iterdir()))
+
     def test_lease_shapes_exact_package_and_abi(self):
-        for key, value in [("packageName", "com.azurekiln.qfli.pyflow"),
+        for key, value in [("packageName", "com.azurekiln..pyflow"),
                            ("longVersionCode", 1), ("longVersionCode", None),
                            ("longVersionCode", True), ("abi", "armeabi-v7a"),
                            ("manifestSha256", "A" * 64), ("manifestSha256", "a" * 63),
