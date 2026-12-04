@@ -295,9 +295,9 @@ implementation, UID gate, uploader and verifier pins remain pending.
   `97cad7ed134f6f9f3f1dae00a1a4a51586b4a524`, documented by Core receipt
   `0fff0893c8faee2d2a6f72d5c703d5d9acdbe74a`; see
   [Core source delivery](core-source-delivery-receipt.md). Python's
-  `core_implementation_sha` remains null. Python pin adoption, synchronized-source
-  provenance and receiver/runtime integration remain pending. Hosted integration
-  and device gates remain open.
+  `core_implementation_sha` remains null. PR 4 verified the synchronized
+  receiver bytes on both hosts. Python dependency adoption, receiver/runtime
+  integration and device acceptance remain open.
 - Next gate: reviewed green reusable workflow, uploader/verifier and test-source
   implementation receipts remain pending. Closed schema examples are synthetic.
 - Next Android snapshot source is now merged in Next main. The implementation
@@ -350,3 +350,55 @@ The protocol regression file preserves the original 32 methods and full 240-byte
 entry fixture, adding five A46 cases at `native/toolchain/tests/protocol_test.py:682-780`.
 Earlier profile evidence at `b60212a` is valid component evidence; it does not
 substitute for current-head CI.
+
+## PR 4 receiver source verification — December 4, 2026
+
+PR 4 merged at `cfcdb41d56b37b8a89fcda42d01fd0a61dccc095`. Its branch head
+`2e772e4a186fc9381456532c3ca2f7e21f210b81`, PR checkout
+`b91c63d6919fbc7419295c2252ef0845300dc6bd` and main merge have the same Git
+tree, `8b5f935272a4ef3ad162f27e2b44696b014421b4`. All fifteen premerge
+runs passed on attempt 1 (six PR, six push, three native dispatches, 26 jobs).
+The nine workflow definitions also passed on the main merge, each on attempt 1.
+
+| Workflow | PR run | Branch push or native dispatch | Main push or native dispatch |
+| --- | --- | --- | --- |
+| App hosted checks | 47331426620 | 47331417955 | 47341759965 |
+| App Android | 47331426604 | 47331417868 | 47341759665 |
+| App Apple | 47331426596 | 47331418163 | 47341759490 |
+| App Linux | 47331426655 | 47331417753 | 47341759489 |
+| App OHOS | 47331426730 | 47331417739 | 47341760239 |
+| App Windows | 47331426676 | 47331417751 | 47341760173 |
+| Native Android | — | 47332022674 | 47344830653 |
+| Native Apple | — | 47332039983 | 47344845493 |
+| Native OHOS | — | 47332051555 | 47344863632 |
+
+Main hosted jobs `145071133584` (Linux) and `145071133675` (Windows) each
+verified all ten receiver files from Core `97cad7ed134f6f9f3f1dae00a1a4a51586b4a524`.
+Both reported manifest SHA-256 `075d71ab737c731414a804c094583484210efeb0ddd045df2e9f045a68c497de`.
+All 26 receiver tests ran without skips within the 130 CI helper tests on
+each host. The [source manifest and verifier contract](../../../../interop/shared/core/SOURCE.md)
+names the original source directory, Git tree and consumer path.
+
+Main Android job `145071131269` profiled the unsigned AGP toolchain APK
+immediately after inspection. It recorded 27 entries and 814556 bytes.
+The full APK SHA-256 before and after profiling was
+`881c877b81a76ff244ba8cbb2a62a8dad6ddf4475cad2fb835f4c9b5bd2aafef`.
+`app-android-evidence` artifact `15846068952`, archive SHA-256
+`6271aba9ebaa0aabdc2ca94025b27e3907cfced48988e8edcc40af4ec6c4fee4`,
+contains `toolchain-apk-zip-profile.json` and the main-only fetch metadata
+for both classifier files at `a41ff44c81426da2fd8f0ace5d152984e6bbad8c`.
+The [diagnostic profile receipt](apk-zip-profile-receipt.md) describes its
+central and local ZIP fields. The component APK remains diagnostic.
+
+A separate app-check dispatch `47344894738` supplied Core `97cad7ed` through
+`core_ref` at the same main merge. Linux passed on attempt 1. Windows job
+`145081906647` timed out on the third row of the whitespace comparison test,
+which uses the test helper's 200 ms operation budget. The same source and
+inputs passed on attempt 2. Windows job `145092220838` logged the expected
+app and Core commits and passed all 265 Flutter cases. The run concluded
+success. Python's default hosted dependency still selects `476a30acee21dc486ee2849dd8064a7be665e4d5`.
+
+PR 4 delivers source verification. OHOS still advertises no actions.
+Dependency adoption, Ability/runtime wiring, actual Next-UID execution, the
+reusable gate and uploader/verifier pins, canonical ZIP adoption and Stage C
+release acceptance remain open.
