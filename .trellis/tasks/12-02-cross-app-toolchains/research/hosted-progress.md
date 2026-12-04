@@ -278,7 +278,8 @@ Root read its exact Git object. It identifies 171 passing tests in both runs,
 separates mocked malformed/forged cases from real signed fixtures, and grants
 neither public source redistribution nor a hosted private checkout.
 
-PR 3 stays draft in the Python task while external integrations remain incomplete.
+PR 3 was draft at this historical observation. It subsequently merged as a
+component delivery; see [PR 3 merge receipt](pr3-merge-receipt.md).
 Core S3's delivery gap at this observation is historical. Its accepted green
 source is now available; see [Core source delivery](core-source-delivery-receipt.md).
 Python pin adoption and receiver integration remain pending. Next runtime
@@ -320,13 +321,14 @@ implementation, UID gate, uploader and verifier pins remain pending.
 - Linux component proof is not Next app UID, current signer-set equality,
   API 29 or actual x86_64 16 KiB execution proof. OHOS remains unavailable.
 
-## Current component PR status — 2026-12-04
+## Accepted component PR checkpoint — 2026-12-04
 
-Current PR source head is `416ae7d247e0ea704c6dec3102a165e1ba600836`.
-The documentation update triggered a fresh PR validation. At this record,
-seven workflows completed successfully and Native Apple plus App Apple remain
-queued. The prior source head `31fdc998523df2eb6b9fb580feb8a1351beec9a2`
-had all nine workflows green, including Native Apple run `47242086636`.
+PR 3 merged as `e22bff3a8d3dd002a09f1f0a6d6d1d716869c626` after all nine
+workflows and 16 jobs passed at `efba90f8e2992381ee392a13df635603a3e28841`.
+See the [immutable merge and acquisition receipt](pr3-merge-receipt.md) for
+exact PR runs and the successful main-only public classifier fetch. Later
+documentation revisions require their own exact-main validation. The task
+remains in progress for the external integration gates above.
 
 ### Historical amendment 5 implementation head
 
