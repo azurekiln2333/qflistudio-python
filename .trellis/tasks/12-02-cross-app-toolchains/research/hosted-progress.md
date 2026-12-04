@@ -297,10 +297,13 @@ remain pending.
   `compare-inventory` CLI is supported. Its `name`/`size`/`sha256` inventory
   includes directories and is not canonical `apk-entry-inventory/1`. Keep
   diagnostic-only until separately reviewed actual-ZIP safety, member-type and
-  regular-file validation plus canonical name-to-path mapping are accepted. The
-  private source has no approved transport; the secret-name inventory is `[]`.
+  regular-file validation plus canonical name-to-path mapping are accepted.
+  Approved public transport at
+  `a41ff44c81426da2fd8f0ace5d152984e6bbad8c` supersedes the private transport
+  gap under release receipt `e0c0a6df8ae179d497943aab9cf7881677101232`.
+  The secret-name inventory is `[]`; no private credential is required.
   Do not assume `github.token` access or publish private source. The official
-  receipt at `98ebe865` records these limits. Arbitrary META-INF exclusion remains
+  receipt at `98ebe865` records the private-source limits. Arbitrary META-INF exclusion remains
   forbidden. Main-only producer provenance remains required; component PR
   evidence does not establish release eligibility. See `release-integration-boundary.md`.
 
@@ -309,23 +312,18 @@ remain pending.
 - Linux component proof is not Next app UID, current signer-set equality,
   API 29 or actual x86_64 16 KiB execution proof. OHOS remains unavailable.
 
-## Amendment 5 component head — 2026-12-04
+## Current component PR status — 2026-12-04
 
-Feature head 217528046fb16dbf62580245e2dde4d78caed5cb adopts the decoded
-packageName grammar and preserves valid differing names in the accepted lease.
-The source validator is native/toolchain/toolchain_common.cpp:106-125,269-275.
-The protocol regression file preserves 32 baseline methods and the full 240-byte
-fixture, adding five A46 cases at native/toolchain/tests/protocol_test.py:682-780.
-Hosted validation for this exact head is running. Earlier profile evidence at
-b60212a remains component evidence only.
+Current PR source head is `31fdc998523df2eb6b9fb580feb8a1351beec9a2`.
+Native Apple run `47242086636` completed successfully; all nine PR workflows
+for this head are green.
 
-## Amendment 5 component head — 2026-12-04
+### Historical amendment 5 implementation head
 
-Feature head `217528046fb16dbf62580245e2dde4d78caed5cb` adopts the decoded
+Feature head `217528046fb16dbf62580245e2dde4d78caed5cb` adopted the decoded
 packageName grammar and keeps valid differing names in the accepted lease. The
 source validator is `native/toolchain/toolchain_common.cpp:106-125,269-275`.
 The protocol regression file preserves the original 32 methods and full 240-byte
 entry fixture, adding five A46 cases at `native/toolchain/tests/protocol_test.py:682-780`.
-Hosted validation for this exact head is still running. Earlier profile evidence
-at `b60212a` is valid component evidence; it does not substitute for final-head
-CI.
+Earlier profile evidence at `b60212a` is valid component evidence; it does not
+substitute for current-head CI.
