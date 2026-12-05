@@ -402,3 +402,30 @@ PR 4 delivers source verification. OHOS still advertises no actions.
 Dependency adoption, Ability/runtime wiring, actual Next-UID execution, the
 reusable gate and uploader/verifier pins, canonical ZIP adoption and Stage C
 release acceptance remain open.
+
+## NAPI preparation main validation — December 5, 2026
+
+Main `b3b3077153709ccee2bd40179f656b383b54fd4a` adds the
+[NAPI adoption preparation](napi-adoption-preparation.md) only. All nine
+workflow-dispatch runs below completed successfully on that exact head, each
+on attempt 1. All 16 jobs succeeded.
+
+| Workflow | Run |
+| --- | --- |
+| App Apple packages | 47375634409 |
+| Native Apple build | 47375647702 |
+| App hosted checks | 47375659543 |
+| App Android package | 47375673726 |
+| App OHOS package | 47375694822 |
+| App Linux package | 47375705304 |
+| App Windows package | 47375722933 |
+| Native Android build | 47375739665 |
+| Native OHOS build | 47375751507 |
+
+The default Core dependency remains
+`476a30acee21dc486ee2849dd8064a7be665e4d5`, as the user requested.
+Receiver source acceptance at `97cad7ed134f6f9f3f1dae00a1a4a51586b4a524`
+does not authorize dependency adoption. Core adoption, NAPI/Ability integration,
+target SDK and device acceptance, actual Next-UID execution, the reusable gate,
+uploader/verifier pins, canonical ZIP adoption and Stage C release acceptance
+remain open. These successful component runs do not close those gates.
