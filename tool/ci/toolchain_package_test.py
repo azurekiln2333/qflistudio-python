@@ -8,17 +8,24 @@ import io
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import unittest
 from unittest import mock
 import zipfile
 
 MODULE_PATH = Path(__file__).with_name("toolchain_package.py")
+sys.path.insert(0, str(MODULE_PATH.parent))
 SPEC = importlib.util.spec_from_file_location("toolchain_package", MODULE_PATH)
 if SPEC is None or SPEC.loader is None:
     raise RuntimeError("cannot load toolchain package helper")
 package = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(package)
+
+import capability_document  # noqa: E402  (same module object the helper imported)
+
+assert package.capability_document is capability_document, (
+    "the packaging helper must use the single capability module")
 
 
 class ToolchainPackageTests(unittest.TestCase):
@@ -50,15 +57,15 @@ class ToolchainPackageTests(unittest.TestCase):
             "app_apk": self.app_apk,
             "stage": self.stage_root,
         })())
+        self.apk = self.root / "toolchain.apk"
+        self.bad_elf = False
+        self.xmltree_transform = lambda report: report
         package.prepare(type("Args", (), {
             "stage": self.stage_root,
             "capabilities": self.capabilities,
             "driver_root": self.driver_root,
         })())
         self.prepared = package.load_json(self.stage_root / "prepared.json")
-        self.apk = self.root / "toolchain.apk"
-        self.bad_elf = False
-        self.xmltree_transform = lambda report: report
 
     def make_apk(self, path: Path, mutate=None) -> None:
         module = self.stage_root / "module"
@@ -79,6 +86,15 @@ class ToolchainPackageTests(unittest.TestCase):
             for name, data in members.items():
                 archive.writestr(name, data)
 
+    def dynsym_fixture(self, name: str) -> str:
+        """Minimal llvm-readelf .dynsym rows for the driver's runtime imports."""
+        symbols = package.DRIVER_RUNTIME_SYMBOLS.get(name, set())
+        rows = ["", "Symbol table '.dynsym' contains rows:",
+                "   Num:    Value          Size Type    Bind   Vis      Ndx Name"]
+        for index, symbol in enumerate(sorted(symbols), start=1):
+            rows.append(f"     {index}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND {symbol}")
+        return "\n".join(rows) + "\n"
+
     def tool_output(self, argv: list[str], label: str) -> str:
         if label == "llvm-readelf":
             path = Path(argv[-1])
@@ -98,6 +114,7 @@ class ToolchainPackageTests(unittest.TestCase):
                 report += "      [Requesting program interpreter: /system/bin/linker64]\n"
                 report += "  (NEEDED) Shared library: [libqfli_py.so]\n"
                 report += "  (FLAGS_1) Flags: PIE\n"
+                report += self.dynsym_fixture(path.name)
             return report
         if label == "aapt2 badging":
             return ("package: name='com.azurekiln.qfli.pyflow.toolchain' "
@@ -116,7 +133,7 @@ class ToolchainPackageTests(unittest.TestCase):
             "language": "python",
             "version": self.prepared["version"],
             "actions": json.dumps(manifest["actions"], separators=(",", ":")),
-            "commands": "{}",
+            "commands": json.dumps(manifest["commands"], sort_keys=True, separators=(",", ":")),
             "assetsVersion": manifest["assets"]["version"],
             "manifest": "qfli-toolchain/manifest.json",
         }
@@ -635,6 +652,83 @@ class ToolchainPackageTests(unittest.TestCase):
         reject_report(lambda report, path: report.replace(
             "Entry point address: 0x1000", "Entry point address: 0x0")
             if path.name in package.DRIVERS else report)
+
+    def test_driver_runtime_symbols_must_match_the_call_sites(self):
+        """Byte identity plus a NEEDED name cannot prove the runtime ABI."""
+        self.make_apk(self.apk)
+        for driver, expected in package.DRIVER_RUNTIME_SYMBOLS.items():
+            report = self.dynsym_fixture(driver)
+            self.assertEqual(package.check_driver_runtime_symbols(Path(driver), report),
+                             expected)
+            with self.subTest(driver=driver, case="dropped"):
+                dropped = next(iter(sorted(expected)))
+                without = "\n".join(line for line in report.splitlines()
+                                     if not line.endswith(f"UND {dropped}")) + "\n"
+                with self.assertRaises(package.PackageError):
+                    package.check_driver_runtime_symbols(Path(driver), without)
+            with self.subTest(driver=driver, case="extra"):
+                with self.assertRaises(package.PackageError):
+                    package.check_driver_runtime_symbols(
+                        Path(driver),
+                        report + "     99: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND qfli_py_unreviewed\n")
+
+    def test_runtime_symbols_are_not_checked_for_the_shared_runtime(self):
+        self.assertEqual(package.check_driver_runtime_symbols(
+            Path(package.RUNTIME), self.dynsym_fixture(package.RUNTIME)), set())
+
+    def test_inspect_rejects_a_driver_that_imports_an_unknown_runtime_symbol(self):
+        self.make_apk(self.apk)
+        original = self.tool_output
+
+        def output(argv, label):
+            report = original(argv, label)
+            path = Path(argv[-1])
+            if label == "llvm-readelf" and path.name in package.DRIVERS:
+                report += "     99: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND qfli_py_unreviewed\n"
+            return report
+
+        with mock.patch.object(package, "run_tool", side_effect=output):
+            with self.assertRaises(package.PackageError):
+                package.inspect(type("Args", (), {
+                    "apk": self.apk, "app_apk": self.app_apk, "stage": self.stage_root,
+                    "capabilities": self.capabilities, "readelf": "readelf",
+                    "aapt2": "aapt2", "zipalign": "zipalign",
+                })())
+
+    def test_prepare_rejects_a_stale_same_run_runtime_binding(self):
+        """A reused stage record must not vouch for newly copied runtime bytes."""
+        stage_meta = package.load_json(self.stage_root / "stage.json")
+        for abi in package.ABIS:
+            (self.stage_root / "runtime" / abi / package.RUNTIME).write_bytes(
+                b"runtime-replaced-after-extraction")
+        with self.assertRaises(package.PackageError):
+            package.prepare(type("Args", (), {
+                "stage": self.stage_root, "capabilities": self.capabilities,
+                "driver_root": self.driver_root,
+            })())
+        self.assertEqual(stage_meta["runtimeInputs"][package.ABIS[0]]["file"], package.RUNTIME)
+
+    def test_manifest_commands_must_resolve_to_inventoried_pie_drivers(self):
+        records = self.prepared["nativeFiles"]
+        # The frozen capability document declares no command, so an empty map
+        # stays valid while still returning the indexed inventory.
+        self.assertEqual(set(package.validate_manifest_commands({}, records)),
+                         {f"lib/{abi}/{name}" for abi in package.ABIS
+                          for name in (package.RUNTIME, *package.DRIVERS)})
+        good = {"python": {"file": "libqfli_python.so", "kind": "pie"}}
+        package.validate_manifest_commands(good, records)
+        for name, command in (
+            ("Python", good["python"]),
+            ("python", {"file": "libqfli_python.so", "kind": "shared"}),
+            ("python", {"file": "libunreviewed.so", "kind": "pie"}),
+            ("python", {"file": "libqfli_python.so", "kind": "pie", "extra": 1}),
+        ):
+            with self.subTest(name=name, command=command):
+                with self.assertRaises(package.PackageError):
+                    package.validate_manifest_commands({name: command}, records)
+        truncated = [record for record in records if record["file"] != "libqfli_python.so"]
+        with self.assertRaises(package.PackageError):
+            package.validate_manifest_commands(good, truncated)
 
     def test_json_loader_rejects_escaped_nested_nul(self):
         path = self.root / "nul.json"

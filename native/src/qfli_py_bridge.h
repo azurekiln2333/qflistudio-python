@@ -102,11 +102,15 @@ typedef void (*QfliPyOutputCallback)(int sink, const unsigned char *bytes,
 
 /* Additive execution ABI. All pointers, the token and both FDs are borrowed
  * until qfli_py_execute_options() returns. Initialize both FDs to -1.
- * source/stdin sizes are bytes; neither buffer needs a trailing NUL. Source
- * may be NULL only with zero source_size and a bytecode path or borrowed FD.
- * Select exactly one source: a non-NULL source (including empty source), a
- * nonempty bytecode_file, or bytecode_fd >= 0. Ambiguous inputs are rejected.
- * argv contains program arguments only, appended after entry_file as argv[0].
+ * source/stdin sizes are bytes; neither buffer needs a trailing NUL.
+ * Source may contain raw NUL: the call is rejected before the VM starts with the
+ * diagnostic "Source contains NUL.", so a zero byte is never a terminator or a
+ * blank separator. Source may be NULL only with zero source_size and a bytecode
+ * path or borrowed FD. Select exactly one source: a non-NULL source (including
+ * empty source), a nonempty bytecode_file, or bytecode_fd >= 0. Ambiguous inputs
+ * are rejected. argv contains program arguments only, appended after entry_file
+ * as argv[0]. Each argv entry is a borrowed NUL-terminated UTF-8 string that the
+ * caller validates and copies into sys.argv before the VM starts.
  * A nonempty leased_module_root replaces the project-local bundled root,
  * following entry/project/lib without changing the project file-access root.
  * A compile-only artifact uses the caller's current FD offset and hard byte

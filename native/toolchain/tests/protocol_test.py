@@ -37,6 +37,33 @@ def closed_object(pairs):
     return result
 
 
+def escaped(value):
+    """Full \\uXXXX spelling; JSON decoding must reproduce the exact text."""
+    return "".join(r"\u%04x" % ord(char) for char in value)
+
+
+def replace_field_value(encoded, key, raw_value):
+    """Replace one top-level string field's value with raw bytes.
+
+    The field is located by its key, so a replacement never depends on the
+    spelling of the value it replaces.
+    """
+    prefix = ('"%s":"' % key).encode("utf-8")
+    start = encoded.find(prefix)
+    assert start != -1 and encoded.find(prefix, start + 1) == -1, key
+    begin = start + len(prefix)
+    end = begin
+    while encoded[end:end + 1] != b'"':
+        assert encoded[end:end + 1], ("unterminated", key)
+        end += 1
+    return encoded[:begin] + raw_value + encoded[end:]
+
+
+def escaped_field(encoded, key, value):
+    """Replace one string field with an escape-only spelling of `value`."""
+    return replace_field_value(encoded, key, escaped(value).encode("utf-8"))
+
+
 class ProtocolTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="qfli-protocol-")
@@ -144,6 +171,8 @@ class ProtocolTests(unittest.TestCase):
                     fields.update(("code", "text"))
                     retained += len(value["text"].encode("utf-8"))
                     self.assertNotEqual(value["exitCode"], 0)
+                    # A diagnostic never spends more than the text budget it shares.
+                    self.assertLessEqual(retained, 131072)
                 self.assertEqual(number, len(raw_lines))
                 self.assertEqual(value["exitCode"], process.returncode)
             else:
@@ -778,6 +807,133 @@ class ProtocolTests(unittest.TestCase):
             self.assertFalse((self.project / "sentinel").exists())
             self.assertFalse(list(self.output.iterdir()))
 
+    def test_lease_package_name_raw_and_escaped_boundaries_echoed(self):
+        # 3 bytes is the grammar minimum: one letter, dot, one letter. 223 bytes
+        # is the byte maximum. Segment-only letters leave no digit or underscore.
+        for package in ("a.b", "a." + "a" * 220, "a." + "a" * 221, "A.B0_",
+                        "a._b", "com.Example_tool.V2"):
+            for spelling in ("raw", "escaped", "mixed"):
+                with self.subTest(packageName=package,
+                                  bytes=len(package.encode("ascii")), spelling=spelling):
+                    with self.accepted_lease(packageName=package) as lease:
+                        encoded = json.dumps(self.request, separators=(",", ":")).encode()
+                        if spelling == "escaped":
+                            raw = escaped_field(encoded, "packageName", package)
+                            self.assertIn(b"\\u", raw)
+                        elif spelling == "mixed":
+                            # One upper-case hex escape; every other byte literal.
+                            dotted = package.replace(".", "\\u002E", 1)
+                            self.assertEqual(dotted.count("\\u002E"), 1)
+                            raw = replace_field_value(encoded, "packageName",
+                                                      dotted.encode("utf-8"))
+                            self.assertIn(b"\\u002E", raw)
+                        else:
+                            raw = encoded
+                        self.assertEqual(json.loads(raw)["lease"], lease)
+                        process, frames = self.invoke(raw=raw)
+                        self.assertEqual(process.returncode, 0, frames)
+                        self.assertEqual(process.stderr, b"")
+                        # Exact spelling and case are echoed, never re-derived.
+                        self.assertEqual(frames[0]["lease"]["packageName"], package)
+                        self.assertEqual(frames[0]["lease"], lease)
+                        self.assertEqual([frame["event"] for frame in frames
+                                          if frame["event"] != "stdout"], ["accepted", "done"])
+
+    def test_lease_package_name_length_boundaries_raw_and_escaped_preaccept(self):
+        encoded = json.dumps(self.request, separators=(",", ":")).encode()
+        # The 223-byte maximum is accepted and echoed. One byte more, shorter
+        # than the grammar minimum, a trailing empty segment and a leading empty
+        # segment are rejected before accepted in both spellings.
+        cases = (("a." + "a" * 221, True), ("a." + "a" * 222, False),
+                 ("ab", False), ("a", False), ("a.b.", False), (".a.b", False))
+        for package, accepted in cases:
+            for spelling in ("raw", "escaped"):
+                with self.subTest(bytes=len(package.encode()), accepted=accepted,
+                                  spelling=spelling):
+                    if spelling == "raw":
+                        raw = replace_field_value(encoded, "packageName",
+                                                  json.dumps(package).encode("utf-8"))
+                    else:
+                        raw = escaped_field(encoded, "packageName", package)
+                        self.assertIn(b"\\u", raw)
+                    self.assertEqual(json.loads(raw)["lease"]["packageName"], package)
+                    if accepted:
+                        self.lease = dict(self.lease, packageName=package)
+                        self.request["lease"] = self.lease
+                        process, frames = self.invoke(raw=raw)
+                        self.assertEqual(process.returncode, 0, frames)
+                        self.assertEqual(process.stderr, b"")
+                        # The accepted frame echoes the full literal value once
+                        # and the program still runs normally afterwards.
+                        accepted_frame = json.dumps(frames[0], ensure_ascii=False,
+                                                    separators=(",", ":"))
+                        self.assertEqual(accepted_frame.count('"packageName":"'), 1)
+                        self.assertIn('"packageName":"' + package + '"', accepted_frame)
+                        self.assertEqual(frames[-1]["event"], "done")
+                        self.assertEqual([frame["event"] for frame in frames[1:-1]],
+                                         ["stdout"] * (len(frames) - 2))
+                    else:
+                        self.assertEqual(self.rejected(raw=raw), [])
+                    self.assertFalse(list(self.output.iterdir()))
+                    self.assertFalse((self.project / "sentinel").exists())
+
+    def test_lease_package_name_escaped_control_and_dot_forms_preaccept(self):
+        # Each JSON escape decodes to a rejected package before accepted.
+        spellings = ("a\\u002eb", "a.b\\u0000", "\\u0061.B", "a.\\u00e9",
+                     "a.b\\u0009", "a.b\\u007f", "a\\u002eb\\u002e",
+                     "\\u002eab", "ab\\u002e", "a.b\\u000d\\u000a")
+        encoded = json.dumps(self.request, separators=(",", ":")).encode()
+        for spelling in spellings:
+            with self.subTest(packageName=spelling):
+                raw = replace_field_value(encoded, "packageName", spelling.encode("utf-8"))
+                self.assertIn(b"\\u", raw)
+                self.assertEqual(self.rejected(raw=raw), [])
+                self.assertFalse(list(self.output.iterdir()))
+
+    def test_lease_package_name_malformed_closed_lease_preaccept(self):
+        # Unknown, renamed or missing lease members are structural failures: the
+        # closed lease never reaches accepted whatever its package spelling.
+        encoded = json.dumps(self.request, separators=(",", ":")).encode()
+        for name in ("a.b", None, 1):
+            for unknown, value in (("extra", 1), ("package_name", "a.b")):
+                with self.subTest(packageName=name, unknown=unknown):
+                    broken = dict(self.lease, packageName=name)
+                    broken[unknown] = value
+                    request = dict(self.request, lease=broken)
+                    self.assertEqual(self.rejected(request), [])
+                    self.assertFalse(list(self.output.iterdir()))
+        for missing in ("packageName", "abi", "longVersionCode", "manifestSha256"):
+            with self.subTest(missing=missing):
+                lease = dict(self.request["lease"])
+                del lease[missing]
+                request = dict(self.request, lease=lease)
+                self.assertEqual(self.rejected(request), [])
+
+    def test_lease_package_name_semantic_failures_stay_correlated(self):
+        # A syntactically valid lease never hides a later semantic error, and a
+        # semantic error never rewrites or manufactures the echoed lease.
+        for package in ("a.class", "a." + "b" * 221):
+            for field, value in (("action", "format"), ("entry", "../escape.py"),
+                                 ("timeoutMs", 999), ("language", "javascript"),
+                                 ("stdinPresent", 1)):
+                with self.subTest(packageName=package, field=field):
+                    with self.accepted_lease(packageName=package) as lease:
+                        request = copy.deepcopy(self.request)
+                        request[field] = value
+                        raw = escaped_field(
+                            json.dumps(request, separators=(",", ":")).encode(),
+                            "packageName", package)
+                        process, frames = self.invoke(raw=raw)
+                        self.assertEqual(process.returncode, 1, frames)
+                        self.assertEqual(process.stderr, b"")
+                        self.assertEqual([frame["event"] for frame in frames],
+                                         ["accepted", "error"])
+                        self.assertEqual(frames[0]["lease"], lease)
+                        self.assertEqual(frames[0]["lease"]["packageName"], package)
+                        self.assertEqual(frames[-1]["exitCode"], 1)
+                        self.assertFalse((self.project / "sentinel").exists())
+                        self.assertFalse(list(self.output.iterdir()))
+
     def test_lease_shapes_exact_package_and_abi(self):
         for key, value in [("packageName", "com.azurekiln..pyflow"),
                            ("longVersionCode", 1), ("longVersionCode", None),
@@ -820,6 +976,49 @@ class ProtocolTests(unittest.TestCase):
         request["projectRoot"] += "/."
         self.rejected(request)
         self.rejected(cwd=self.root)
+
+    def test_request_and_output_path_ownership(self):
+        self.source("open('sentinel','w').close()\nprint('owned')\n")
+        # A request file outside the caller-owned 0600 single-link shape, and a
+        # request body that is not JSON at all, both stay untrusted.
+        self.save_request()
+        self.request_file.chmod(0o666)
+        self.rejected(save=False)
+        self.request_file.chmod(0o600)
+        self.request_file.write_bytes(b"not-json-at-all")
+        process, frames = self.rejected(save=False)
+        self.assertEqual(frames, [])
+        self.assertEqual(process.stdout, b"")
+        self.assertEqual(process.stderr, b"qfli-python: invalid request envelope\n")
+        self.request_file.write_bytes(b'{"protocol":"qfli-toolchain/1"}')
+        self.assertEqual(self.rejected(save=False), [])
+        # A hard link makes the request file multi-link, so it is not single-owner.
+        self.save_request()
+        sibling = self.session / "sibling.json"
+        os.link(self.request_file, sibling)
+        self.addCleanup(lambda: sibling.unlink(missing_ok=True))
+        self.assertEqual(self.rejected(save=False), [])
+        sibling.unlink()
+        # Output must be a caller-owned 0700 directory, separate from project and
+        # assets, and a preexisting program.mpy is never promoted over.
+        self.save_request()
+        self.output.chmod(0o777)
+        self.assertEqual(self.rejected(save=False), [])
+        self.output.chmod(0o700)
+        nested = self.output / "nested"
+        nested.mkdir(mode=0o700)
+        for key in ("projectRoot", "assetsRoot"):
+            for value in (str(self.output), str(nested)):
+                with self.subTest(field=key, value=value):
+                    request = copy.deepcopy(self.request)
+                    request[key] = value
+                    self.assertEqual(self.rejected(request), [])
+        self.request.update(action="compile", entry="main.py")
+        (self.output / "program.mpy").write_bytes(b"previous-artifact")
+        self.assertEqual(self.rejected(), [])
+        self.assertEqual((self.output / "program.mpy").read_bytes(), b"previous-artifact")
+        (self.output / "program.mpy").unlink()
+        self.assertFalse((self.project / "sentinel").exists())
 
     def test_nonroot_search_only_ancestors_allow_run_compile_and_reject_links(self):
         # Fail instead of silently passing under root/CAP_DAC_READ_SEARCH.
@@ -944,10 +1143,12 @@ class ProtocolTests(unittest.TestCase):
         stdout = self.text(frames)
         stderr = self.text(frames, "stderr")
         retained = len(stdout.encode()) + len(stderr.encode())
-        self.assertGreaterEqual(retained, 131069)
-        self.assertLessEqual(retained, 131072)
-        self.assertEqual(stdout, "😀" * len(stdout))
-        self.assertEqual(stderr, "z" * len(stderr))
+        # The program writes stdout long before stderr, so stdout alone fills the
+        # shared budget at a whole-scalar boundary and stderr never gets a slot.
+        self.assertEqual(len(stdout.encode()), 131072)
+        self.assertEqual(stdout, "\U0001f600" * 32768)
+        self.assertEqual(stderr, "")
+        self.assertEqual(retained, 131072)
 
     def test_raw_stdin_cap_eof_timeout_and_runtime_timeout(self):
         self.source("import sys\nprint(len(sys.stdin.buffer.read()))\n")
@@ -1128,6 +1329,220 @@ class ProtocolTests(unittest.TestCase):
                                         env=self.env, capture_output=True, timeout=10, check=False)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(result.stdout)
+        # The CLI never advertises an interactive REPL or a stdin-only command.
+        for stdin in (b"print(1)\n", b""):
+            with self.subTest(repl=stdin):
+                result = subprocess.run([str(CONFIG.cli)], input=stdin, cwd=self.project,
+                                        env=self.env, capture_output=True, timeout=10, check=False)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"qfli-python: "))
+                self.assertLessEqual(len(result.stderr), 4096)
+
+    def test_cli_program_exit_code_and_absolute_entry_boundary(self):
+        # An absolute entry inside cwd is the same program; anything else, a
+        # prefix sibling or a final symlink, is rejected before the VM starts.
+        path = self.source("import sys\nprint(sys.argv[0])\nsys.exit(9)\n", "nested/main.py")
+        canonical = str(path.resolve())
+        for entry in ("nested/main.py", canonical):
+            with self.subTest(entry=entry):
+                result = subprocess.run([str(CONFIG.cli), entry, "arg"], input=b"",
+                                        cwd=self.project, env=self.env, capture_output=True,
+                                        timeout=10, check=False)
+                self.assertEqual(result.returncode, 9, result.stderr)
+                self.assertEqual(result.stdout, (canonical + "\n").encode())
+                self.assertEqual(result.stderr, b"")
+        outside = self.root / "outside.py"
+        outside.write_text("print('outside')\n", encoding="utf-8")
+        for entry in (str(outside), str(self.project) + "-sibling/main.py",
+                      str(self.project) + "/../outside.py", "../outside.py"):
+            with self.subTest(rejected=entry):
+                result = subprocess.run([str(CONFIG.cli), entry], input=b"", cwd=self.project,
+                                        env=self.env, capture_output=True, timeout=10, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"")
+                self.assertNotIn(b"outside", result.stdout + result.stderr)
+        link = self.project / "linked.py"
+        link.symlink_to(outside)
+        with self.subTest(rejected="link"):
+            result = subprocess.run([str(CONFIG.cli), "linked.py"], input=b"", cwd=self.project,
+                                    env=self.env, capture_output=True, timeout=10, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, b"")
+
+    def test_output_frames_are_character_bounded_and_keep_raw_bytes(self):
+        # A frame never splits a UTF-8 scalar and never spans more than 4096
+        # encoded bytes. CR and NUL stay literal; LF is escaped, not emitted.
+        self.source("import sys\n"
+                    "sys.stdout.buffer.write(b'\\r' * 3000)\n"
+                    "sys.stdout.write('😀' * 4000)\n"
+                    "sys.stdout.buffer.write(b'\\0tail')\n"
+                    "sys.stderr.buffer.write(b'\\r' * 2000 + b'\\xff\\nraw')\n")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 0)
+        self.assertFalse(frames[-1]["outputTruncated"])
+        stdout = [frame["text"] for frame in frames if frame["event"] == "stdout"]
+        stderr = [frame["text"] for frame in frames if frame["event"] == "stderr"]
+        for frame in frames:
+            if "text" in frame:
+                self.assertLessEqual(len(frame["text"].encode("utf-8")), 4096, frame["event"])
+        self.assertEqual("".join(stdout), "\r" * 3000 + "😀" * 4000 + "\0tail")
+        self.assertEqual("".join(stderr), "\r" * 2000 + "\ufffd\nraw")
+        # Whole scalars only: valid UTF-8 output never acquires a replacement.
+        self.assertNotIn("\ufffd", "".join(stdout))
+        # One JSONL record per line; the payload LF is escaped inside the value.
+        self.assertEqual(process.stdout.count(b"\n"), len(frames))
+        for line in process.stdout.splitlines(keepends=True):
+            parsed = json.loads(line.decode("utf-8", "strict"),
+                                object_pairs_hook=closed_object)
+            self.assertEqual(parsed["sessionId"], self.request["sessionId"])
+
+    def test_output_budget_keeps_exit_status_and_reports_truncation(self):
+        # A program that overruns the retained budget still completes, and the
+        # terminal reports its own exit status with explicit truncation.
+        self.source("import sys\nsys.stdout.write('x' * 400000)\n"
+                    "sys.stderr.write('y' * 200000)\nsys.exit(3)\n")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 3, frames[-1:])
+        self.assertEqual(frames[-1]["event"], "done")
+        self.assertEqual(frames[-1]["exitCode"], 3)
+        self.assertTrue(frames[-1]["outputTruncated"])
+        self.assertNotIn("code", frames[-1])
+        retained = len(self.text(frames).encode()) + len(self.text(frames, "stderr").encode())
+        self.assertEqual(retained, 131072)
+
+    def test_cli_writes_every_byte_without_a_retained_budget(self):
+        # The command adapter writes to the real streams and applies no retained
+        # budget, so large output and its status pass through unchanged.
+        self.source("import sys\nsys.stdout.write('r' * 400000)\nsys.stderr.write('e' * 8)\n"
+                    "sys.exit(7)\n")
+        result = subprocess.run([str(CONFIG.cli), "main.py"], input=b"", cwd=self.project,
+                                env=self.env, capture_output=True, timeout=30, check=False)
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(result.stdout, b"r" * 400000)
+        self.assertEqual(result.stderr, b"e" * 8)
+
+    def test_huge_single_line_stays_valid_jsonl(self):
+        # A program well past the retained budget still finishes normally; every
+        # emitted record stays valid JSON and the exact status reaches done.
+        self.source("import sys\n"
+                    "for _ in range(60):\n"
+                    "    sys.stdout.write('z' * 3000 + '\\n')\n"
+                    "print('after')\nsys.exit(5)\n")
+        process, frames = self.invoke()
+        self.assertEqual(process.returncode, 5)
+        self.assertEqual(frames[-1]["event"], "done")
+        self.assertEqual(frames[-1]["exitCode"], 5)
+        self.assertTrue(frames[-1]["outputTruncated"])
+        for line in process.stdout.splitlines(keepends=True):
+            self.assertLessEqual(len(line), 65536)
+            json.loads(line.decode("utf-8", "strict"), object_pairs_hook=closed_object)
+
+    def test_bytecode_compile_then_run_twice_is_byte_identical(self):
+        # Repeated compilation of one source must produce one pair of exact bytes;
+        # a source-free .mpy rerun keeps argv, stdin bytes and exit status.
+        self.source("import sys\nprint('rerun')\nimport base64\n"
+                    "print(base64.b64encode(sys.stdin.buffer.read()))\n"
+                    "print(sys.argv[1])\nsys.exit(4)\n")
+        self.request["action"] = "compile"
+        digests = []
+        for number in range(2):
+            with self.subTest(compile=number):
+                process, frames = self.invoke()
+                self.assertEqual(process.returncode, 0)
+                artifacts = [frame["artifact"] for frame in frames
+                             if frame["event"] == "artifact"]
+                self.assertEqual(len(artifacts), 1)
+                data = (self.output / "program.mpy").read_bytes()
+                self.assertEqual(artifacts[0]["sha256"], hashlib.sha256(data).hexdigest())
+                digests.append(artifacts[0]["sha256"])
+                (self.project / ("rerun-%d.mpy" % number)).write_bytes(data)
+                (self.output / "program.mpy").unlink()
+        self.assertEqual(digests[0], digests[1], "repeated compilation must be deterministic")
+        self.assertEqual((self.project / "rerun-0.mpy").read_bytes(),
+                         (self.project / "rerun-1.mpy").read_bytes())
+        self.request.update(action="run", argv=["参数😀", ""], stdinPresent=True)
+        for number in range(2):
+            with self.subTest(rerun=number):
+                self.request["entry"] = "rerun-%d.mpy" % number
+                process, frames = self.invoke(stdin=b"leased\0bytes")
+                # The program's own nonzero status survives bytecode rerun.
+                self.assertEqual(process.returncode, 4, frames)
+                self.assertEqual(frames[-1]["event"], "done")
+                self.assertEqual(frames[-1]["exitCode"], 4)
+                self.assertEqual(self.text(frames),
+                                 "rerun\nb'bGVhc2VkAGJ5dGVz'\n参数😀\n")
+                self.assertEqual(self.text(frames, "stderr"), "")
+
+    def test_escaped_semantic_nul_matrix_is_correlated(self):
+        self.source("open('sentinel','w').close()\n")
+        encoded = json.dumps(self.request, separators=(",", ":")).encode()
+        # Escaped NUL decodes to a length-bearing string, so it must survive JSON
+        # parsing and fail semantic validation after accepted.
+        for value in ("main.py\0", "\0main.py", "main\0.py"):
+            for key in ("entry", "argv"):
+                with self.subTest(key=key, value=repr(value)):
+                    request = copy.deepcopy(self.request)
+                    request[key] = [value] if key == "argv" else value
+                    frames = self.rejected(request)
+                    self.assertEqual([frame["event"] for frame in frames],
+                                     ["accepted", "error"])
+                    self.assertEqual(frames[-1]["code"], "bad_request")
+                    self.assertEqual(frames[-1]["exitCode"], 1)
+                    self.assertFalse((self.project / "sentinel").exists())
+                    self.assertFalse(list(self.output.iterdir()))
+            with self.subTest(key="argv", escaped=True, value=repr(value)):
+                # Exactly one argument, spelled only with escapes; no other byte moves.
+                raw = replace_field_value(
+                    encoded, "argv", ("[\"" + escaped(value) + "\"]").encode("utf-8"))
+                self.assertIn(b"\\u0000", raw)
+                self.assertEqual(json.loads(raw)["argv"], [value])
+                frames = self.rejected(raw=raw)
+                self.assertEqual([frame["event"] for frame in frames], ["accepted", "error"])
+                self.assertEqual(frames[-1]["code"], "bad_request")
+        # A literal NUL byte is invalid JSON, so it has no accepted envelope.
+        for value in (b"main.py\x00", b"\x00main.py", b"main\x00.py"):
+            with self.subTest(raw_nul=value):
+                self.assertIn(b'"main.py"', encoded)
+                raw = encoded.replace(b'"main.py"', b'"' + value + b'"', 1)
+                self.assertEqual(self.rejected(raw=raw), [])
+                self.assertFalse((self.project / "sentinel").exists())
+        # The same decoded NUL in protocol/session/lease is preaccept, not semantic.
+        for key in ("protocol", "sessionId"):
+            with self.subTest(preaccept=key):
+                raw = escaped_field(encoded, key, self.request[key] + "\0")
+                self.assertIn(b"\\u0000", raw)
+                self.assertEqual(self.rejected(raw=raw), [])
+        escaped_lease = replace_field_value(
+            encoded, "packageName", b"\\u0000" + self.lease["packageName"].encode())
+        self.assertIn(b"\\u0000", escaped_lease)
+        self.assertEqual(self.rejected(raw=escaped_lease), [])
+        self.assertFalse(list(self.output.iterdir()))
+
+    def test_cli_reads_bytes_already_buffered_behind_a_closed_writer(self):
+        # The writer closes before the CLI starts, so the descriptor is already
+        # hung up while unread bytes remain. Those bytes must still reach the
+        # program, and the CLI must finish on its own instead of polling forever.
+        self.source("import sys\nsys.stdout.buffer.write(sys.stdin.buffer.read(4096))\n"
+                    "sys.exit(11)\n")
+        payload = (b"A\0B\r\n" * 1024)[:4096]
+        read_end, write_end = os.pipe()
+        try:
+            self.assertEqual(os.write(write_end, payload), len(payload))
+            os.close(write_end)
+            write_end = None
+            with os.fdopen(read_end, "rb") as reader:
+                read_end = None
+                child = subprocess.run([str(CONFIG.cli), "main.py", "参数😀"],
+                                       stdin=reader, cwd=self.project, env=self.env,
+                                       capture_output=True, timeout=10, check=False)
+        finally:
+            for handle in (read_end, write_end):
+                if handle is not None:
+                    os.close(handle)
+        self.assertEqual(child.returncode, 11, child.stderr)
+        self.assertEqual(child.stdout, payload)
+        self.assertEqual(child.stderr, b"")
 
     def test_sha_boundary_vectors_against_hashlib(self):
         binary = CONFIG.driver.parent / "qfli_toolchain_primitives_test"

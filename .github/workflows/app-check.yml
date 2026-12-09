@@ -133,6 +133,27 @@ jobs:
           bash tool/ci/run_logged.sh "CI negative tests" \
             python3 -B -m unittest discover -s tool/ci -p '*_test.py' -v
 
+      - name: Canonical capability document and frozen vectors
+        if: ${{ !cancelled() && steps.ci_python.outcome == 'success' }}
+        run: |
+          bash tool/ci/run_logged.sh "capability document" \
+            python3 -B tool/ci/capability_document.py validate \
+              --capabilities toolchain/capabilities.json
+          bash tool/ci/run_logged.sh "capability projections" \
+            python3 -B tool/ci/capability_document.py project \
+              --capabilities toolchain/capabilities.json --platform android \
+              --output "$RUNNER_TEMP/capabilities-android.json"
+          bash tool/ci/run_logged.sh "capability OHOS resource" \
+            python3 -B tool/ci/capability_document.py project \
+              --capabilities toolchain/capabilities.json --platform ohos \
+              --output "$RUNNER_TEMP/capabilities-ohos.json"
+          # The shipped OHOS resource must equal the canonical document as an
+          # independent check that does not reuse the packaging helper.
+          bash tool/ci/run_logged.sh "capability shipped resource" \
+            python3 -B tool/ci/capability_document.py verify-resource \
+              --capabilities toolchain/capabilities.json \
+              --resource ohos/entry/src/main/resources/rawfile/qfli-toolchain-capabilities.json
+
       - name: Set up pinned Flutter and shared core
         id: setup
         uses: ./qfli_python/.github/actions/app-setup

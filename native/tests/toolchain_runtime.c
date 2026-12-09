@@ -14,6 +14,9 @@
  * smoke.c, replacing its main with this file. No JSON/CLI doubles are used. */
 #define CAPTURE_BYTES (384 * 1024)
 #define PATH_BYTES 4096
+/* Longer than the lexer lookahead. The options entry must execute the whole
+ * sized buffer, so this body ends well past the first 64 KiB. */
+#define LONG_SOURCE_BYTES (96 * 1024)
 
 static int total;
 static int passed;
@@ -34,6 +37,7 @@ typedef struct {
 } Capture;
 
 static Capture capture;
+static unsigned char long_source[LONG_SOURCE_BYTES + 64];
 
 static void check(int condition, const char *name)
 {
@@ -253,6 +257,97 @@ static void test_bytes(void)
     for (size_t i = 0; i < capture.out_size && all_x; ++i)
         all_x = capture.out[i] == 'x';
     check(all_x, "callback sees bytes beyond 256 KiB without legacy truncation");
+}
+
+static void test_sized_source_and_nul(void)
+{
+    /* Build one program whose body is far longer than the lexer lookahead and
+     * whose last statement leaves a marker. Only the requested length may end
+     * the source, so a truncated read would lose the marker and the tail. */
+    const char head[] = "total = 0\n";
+    const char body[] = "total += 1\n";
+    const char tail[] = "print('tail', total)\nopen('tail.marker', 'w').write('ran')\n";
+    size_t used = sizeof(head) - 1;
+    memcpy(long_source, head, used);
+    while (used + sizeof(body) - 1 + sizeof(tail) - 1 < LONG_SOURCE_BYTES)
+    {
+        memcpy(long_source + used, body, sizeof(body) - 1);
+        used += sizeof(body) - 1;
+    }
+    size_t statements = (used - (sizeof(head) - 1)) / (sizeof(body) - 1);
+    memcpy(long_source + used, tail, sizeof(tail) - 1);
+    used += sizeof(tail) - 1;
+    /* options_for() sizes by strlen first; keep a sentinel so that read stays
+     * inside the fixture array. The explicit size below is what the call uses. */
+    long_source[used] = '\0';
+
+    QfliPyExecutionOptions options = options_for((const char *)long_source);
+    options.source_size = used;
+    QfliPyRunResult result = run(&options);
+    check_callback_result(&result, 0, "sized source executes past the lexer lookahead");
+    char expected[64];
+    int length = snprintf(expected, sizeof(expected), "tail %u\n", (unsigned)statements);
+    require(length > 0 && (size_t)length < sizeof(expected), "tail expectation");
+    check(bytes_equal(capture.out, capture.out_size, expected, (size_t)length),
+        "final statement of a long sized source runs");
+    check(exists(project, "tail.marker"), "long sized source reaches its side effect");
+    remove_file(project, "tail.marker");
+
+    /* Documented rejection surfaces. Each must stop before the VM: no callback,
+     * no legacy capture and no entry side effect. */
+    static const char nul_source[] = "print('must not run')\n";
+    options = options_for(nul_source);
+    const char source_with_nul[] = {'p', 'r', 'i', 'n', 't', '(', 0, '1', ')'};
+    options.source = source_with_nul;
+    options.source_size = sizeof(source_with_nul);
+    result = run(&options);
+    check(result.exit_code == 1 && result.error != NULL
+        && strcmp(result.error, "Source contains NUL.") == 0
+        && result.output != NULL && result.output[0] == '\0' && capture.calls == 0,
+        "embedded NUL source is rejected with a fixed diagnostic");
+    qfli_py_result_free(&result);
+
+    options = options_for(nul_source);
+    options.compile_only = 1;
+    options.source = source_with_nul;
+    options.source_size = sizeof(source_with_nul);
+    result = run(&options);
+    check(result.exit_code == 1 && result.error != NULL
+        && strcmp(result.error, "Source contains NUL.") == 0 && capture.calls == 0,
+        "NUL source is rejected before compilation too");
+    qfli_py_result_free(&result);
+
+    /* NUL after a complete first statement must not truncate to a runnable
+     * prefix: no output and no marker file are produced. */
+    static const char nul_late[] = "open('nul.marker', 'w')\n\0print('after')\n";
+    options = options_for(nul_late);
+    options.source_size = sizeof(nul_late) - 1;
+    result = run(&options);
+    check(result.exit_code == 1 && result.error != NULL
+        && strcmp(result.error, "Source contains NUL.") == 0
+        && capture.calls == 0 && !exists(project, "nul.marker"),
+        "NUL after a complete first statement never runs the prefix");
+    qfli_py_result_free(&result);
+
+    /* Size zero is not "contains NUL": an empty sized source stays a valid,
+     * silently successful program even when its pointer is not NUL terminated. */
+    const char empty_nonnull[1] = {'x'};
+    options = options_for("");
+    options.source = empty_nonnull;
+    options.source_size = 0;
+    result = run(&options);
+    check_callback_result(&result, 0, "zero-length source with non-NUL pointer is valid");
+    check(capture.calls == 0, "zero-length source emits nothing");
+
+    /* NUL inside a string literal is also rejected instead of being rewritten. */
+    static const char literal_nul[] = "print('a\0b')\n";
+    options = options_for(literal_nul);
+    options.source_size = sizeof(literal_nul) - 1;
+    result = run(&options);
+    check(result.exit_code == 1 && result.error != NULL
+        && strcmp(result.error, "Source contains NUL.") == 0 && capture.calls == 0,
+        "NUL inside a string literal is never silently rewritten");
+    qfli_py_result_free(&result);
 }
 
 static void test_arguments_and_modules(void)
@@ -499,11 +594,75 @@ static void test_cancellation_and_legacy(void)
     check(capture.calls == callback_calls, "legacy runs do not reuse a borrowed callback");
     remove_file(project, "legacy-open.txt");
 
+    /* Repeated legacy calls mixed with options calls must keep the ABI and the
+     * result layout intact: legacy still NUL-terminates text, options still
+     * refills its borrowed callback, and neither leaks the other's state. */
+    descriptors_before = fd_count();
+    for (int i = 0; i < 8; ++i)
+    {
+        result = qfli_py_execute("print('legacy-abi')\n", "", 0, project, entry, 0,
+            NULL, NULL, NULL);
+        check(result.exit_code == 0 && result.output != NULL
+            && strcmp(result.output, "legacy-abi\n") == 0 && result.error == NULL
+            && !result.truncated, "legacy execute keeps text result shape");
+        qfli_py_result_free(&result);
+
+        options = options_for("print('options-abi')\n");
+        result = run(&options);
+        check_callback_result(&result, 0, "options entry after legacy call");
+        check(bytes_equal(capture.out, capture.out_size, "options-abi\n", 12),
+            "options callback receives only its own invocation bytes");
+    }
+    check(fd_count() == descriptors_before, "mixed legacy/options calls do not leak descriptors");
+
+    /* A pre-VM rejection must leave no borrowed state behind: the next legacy
+     * call still captures text and the next options call still gets bytes. */
+    static const char rejected[] = {'x', 0, 'y'};
+    options = options_for(rejected);
+    options.source_size = sizeof(rejected);
+    result = run(&options);
+    check(result.exit_code == 1 && result.error != NULL && capture.calls == 0,
+        "rejected options call reaches no callback");
+    qfli_py_result_free(&result);
+    result = qfli_py_run("print('after-reject')\n", NULL, 0, project, entry, 0);
+    check(result.exit_code == 0 && result.output != NULL
+        && strcmp(result.output, "after-reject\n") == 0 && result.error == NULL,
+        "legacy call recovers after a pre-VM options rejection");
+    qfli_py_result_free(&result);
+    options = options_for("print('after-reject')\n");
+    result = run(&options);
+    check_callback_result(&result, 0, "options call recovers after a pre-VM rejection");
+    check(bytes_equal(capture.out, capture.out_size, "after-reject\n", 13),
+        "recovered options callback receives the full output");
+
     options = options_for("print('must not run')\n");
     options.stdin_size = 1;
     result = run(&options);
     check(result.exit_code == 1 && result.error != NULL && capture.calls == 0,
         "invalid raw input shape retains pre-VM error result");
+    qfli_py_result_free(&result);
+    capture.calls = 0;
+
+    /* Compile writes nothing, executes nothing and captures nothing. */
+    options = options_for("total = sum(range(4))\nopen('compile.marker', 'w')\n");
+    options.compile_only = 1;
+    options.output_callback = NULL;
+    options.output_opaque = NULL;
+    result = run(&options);
+    check(result.exit_code == 0 && result.output != NULL
+        && result.output[0] == '\0' && result.error == NULL && capture.calls == 0,
+        "compile-only options entry captures no output");
+    check(!exists(project, "compile.marker"), "compile-only never executes the source");
+    qfli_py_result_free(&result);
+
+    /* Options without a callback still enforces the legacy stdout bound. */
+    options = options_for("print('y' * 300000)\n");
+    options.output_callback = NULL;
+    options.output_opaque = NULL;
+    result = run(&options);
+    check(result.exit_code == 0 && result.truncated == 1 && result.output != NULL
+        && strlen(result.output) == 256 * 1024 - 1,
+        "options without callback keeps the legacy 256 KiB stdout bound");
     qfli_py_result_free(&result);
 }
 
@@ -523,6 +682,7 @@ int main(void)
     make_directory(project, "lib");
 
     test_bytes();
+    test_sized_source_and_nul();
     test_arguments_and_modules();
     int artifact_descriptors_before = fd_count();
     test_artifacts_and_pinned_input();

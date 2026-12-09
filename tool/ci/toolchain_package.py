@@ -17,9 +17,17 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+# One canonical capability module owns decoding, canonical bytes and the Android
+# and OHOS projections. Resolve it from this file so unit tests can load the
+# packaging helper by path.
+_TOOL_DIR = Path(__file__).resolve().parent
+if str(_TOOL_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOL_DIR))
+import capability_document  # noqa: E402  (path bootstrap precedes the import)
+
 APPLICATION_ID = "com.azurekiln.qfli.pyflow.toolchain"
 APP_APPLICATION_ID = "com.azurekiln.qfli.pyflow"
-PROTOCOL = "qfli-toolchain/1"
+PROTOCOL = capability_document.PROTOCOL
 ABIS = ("arm64-v8a", "x86_64")
 RUNTIME = "libqfli_py.so"
 DRIVERS = {
@@ -27,6 +35,19 @@ DRIVERS = {
     "libqfli_python.so": "pie",
 }
 SYSTEM_NEEDED = {"libc.so", "libm.so", "libdl.so", "liblog.so"}
+# Both drivers call these runtime entry points. libqfli_py.so exports them with
+# default visibility (native/src/qfli_py_bridge.h). A shipped driver that
+# resolves anything else from the runtime has diverged from the accepted ABI.
+DRIVER_RUNTIME_SYMBOLS = {
+    "libqfli_toolchain.so": {"qfli_py_execute_options", "qfli_py_result_free"},
+    "libqfli_python.so": {"qfli_py_version", "qfli_py_execute_options", "qfli_py_result_free"},
+}
+# llvm-readelf prints undefined dynamic symbols as " <N>: <addr>    0 FUNC ...
+# UND <name>". Keep the name column and the undefined marker tied to one row.
+UNDEFINED_SYMBOL = re.compile(
+    r"^\s*[0-9]+:\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+\s+\S+\s+\S+\s+\S+\s+UND\s+(.+?)\s*$",
+    re.MULTILINE)
+# A negative hosted PNG first byte stays printable ASCII; a real ELF file does not.
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", ANDROID_NS)
 
@@ -40,12 +61,8 @@ def fail(message: str) -> None:
 
 
 def no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    value: dict[str, object] = {}
-    for key, item in pairs:
-        if key in value:
-            fail(f"duplicate JSON key: {key}")
-        value[key] = item
-    return value
+    """Keep the packaging helper's duplicate-key rule in one implementation."""
+    return capability_document.no_duplicates(pairs)
 
 
 def reject_number(_value: str) -> object:
@@ -53,56 +70,27 @@ def reject_number(_value: str) -> object:
 
 
 def load_json(path: Path) -> object:
+    """Read strict UTF-8 JSON through the shared strict loader."""
     try:
-        value = json.loads(
-            path.read_text(encoding="utf-8"),
-            object_pairs_hook=no_duplicates,
-            parse_float=reject_number,
-            parse_constant=reject_number,
-        )
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        fail(f"cannot read strict UTF-8 JSON {path}: {error}")
-    if _contains_invalid_unicode(value):
-        fail(f"JSON values contain an unpaired surrogate: {path}")
-    if _contains_nul(value):
-        fail(f"JSON values contain a NUL character: {path}")
-    return value
+        return capability_document.load_json(path)
+    except capability_document.CapabilityError as error:
+        fail(str(error))
 
 
 def _contains_invalid_unicode(value: object) -> bool:
-    if isinstance(value, str):
-        return any(0xD800 <= ord(character) <= 0xDFFF for character in value)
-    if isinstance(value, list):
-        return any(_contains_invalid_unicode(item) for item in value)
-    if isinstance(value, dict):
-        return any(_contains_invalid_unicode(key) or _contains_invalid_unicode(item)
-                   for key, item in value.items())
-    return False
+    return capability_document.unpaired_surrogate(value)
 
 
 def _contains_nul(value: object) -> bool:
-    if isinstance(value, str):
-        return "\0" in value
-    if isinstance(value, list):
-        return any(_contains_nul(item) for item in value)
-    if isinstance(value, dict):
-        return any(_contains_nul(key) or _contains_nul(item)
-                   for key, item in value.items())
-    return False
+    return capability_document.contains_nul(value)
 
 
 def canonical_json(value: object) -> bytes:
-    if _contains_invalid_unicode(value):
-        fail("canonical JSON values contain an unpaired surrogate")
-    if _contains_nul(value):
-        fail("canonical JSON values contain a NUL character")
+    """Canonical UTF-8 bytes through the shared writer."""
     try:
-        text = json.dumps(value, ensure_ascii=False, sort_keys=True,
-                          separators=(",", ":"), allow_nan=False)
-        encoded = text.encode("utf-8", errors="strict")
-    except (TypeError, ValueError, UnicodeError) as error:
-        fail(f"value is not canonical UTF-8 JSON: {error}")
-    return encoded
+        return capability_document.canonical_json(value)
+    except capability_document.CapabilityError as error:
+        fail(str(error))
 
 
 def sha256(data: bytes) -> str:
@@ -134,85 +122,12 @@ def safe_relative(value: object) -> str:
 
 
 def validate_capabilities(path: Path) -> tuple[dict[str, object], bytes, str]:
-    value = load_json(path)
-    if not isinstance(value, dict) or set(value) != {
-        "schema", "protocol", "revision", "language", "languages", "platforms"
-    }:
-        fail("capability document does not match the closed revision-1 root schema")
-    if value["schema"] != 1 or type(value["schema"]) is not int or value["protocol"] != PROTOCOL:
-        fail("capability schema or protocol is unsupported")
-    if type(value["revision"]) is not int or not 1 <= value["revision"] <= 2147483647:
-        fail("capability revision must be a positive signed-32-bit integer")
-    languages = value["languages"]
-    if (not isinstance(languages, list) or not languages or len(languages) > 16
-            or any(not isinstance(item, str) or not item for item in languages)
-            or languages != sorted(set(languages)) or value["language"] not in languages):
-        fail("capability languages must be unique, sorted and include the primary language")
-    platforms = value["platforms"]
-    if not isinstance(platforms, dict) or set(platforms) != {"android", "ohos"}:
-        fail("capabilities must include exactly Android and OHOS profiles")
-    for name, profile in platforms.items():
-        if not isinstance(profile, dict) or set(profile) != {
-            "actions", "commands", "delivery", "presentation", "nestedPath"
-        }:
-            fail(f"{name} profile does not match the closed profile schema")
-        if (not isinstance(profile["actions"], list) or len(profile["actions"]) > 7
-                or not isinstance(profile["commands"], dict)
-                or type(profile["nestedPath"]) is not bool):
-            fail(f"{name} profile has invalid action, command or PATH data")
-        delivery = profile["delivery"]
-        presentation = profile["presentation"]
-        if (not isinstance(delivery, str) or delivery not in {"jsonl", "final", "none"}
-                or not isinstance(presentation, str)
-                or presentation not in {"caller", "receiver"}):
-            fail(f"{name} profile has an unknown delivery or presentation value")
-    android = platforms["android"]
-    ohos = platforms["ohos"]
-    expected_actions = ["run", "analyze", "compile"]
-    if value["language"] != "python" or languages != ["python"]:
-        fail("Python capability document must declare only Python")
-    if [item.get("action") if isinstance(item, dict) else None for item in android["actions"]] != expected_actions:
-        fail("Android profile must preserve the run/analyze/compile action order")
-    if android["commands"] != {} or android["delivery"] != "jsonl" or android["presentation"] != "caller" or android["nestedPath"] is not False:
-        fail("Android commands, delivery, presentation or nested PATH are not approved")
-    if ohos["actions"] != [] or ohos["commands"] != {} or ohos["delivery"] != "none" or ohos["presentation"] != "receiver" or ohos["nestedPath"] is not False:
-        fail("OHOS must remain unavailable until its Core receiver is delivered")
-    android_actions = android["actions"]
-    expected_action_fields = {
-        "run": {"action", "languages", "engine", "mode", "inputs", "outputs", "acceptedExtensions", "stdinPolicy", "commands"},
-        "analyze": {"action", "languages", "engine", "mode", "inputs", "outputs", "analysisLevel", "acceptedExtensions", "stdinPolicy", "commands"},
-        "compile": {"action", "languages", "engine", "mode", "inputs", "outputs", "acceptedExtensions", "stdinPolicy", "commands"},
-    }
-    for action, expected in zip(android_actions, expected_actions, strict=True):
-        if not isinstance(action, dict) or set(action) != expected_action_fields[expected]:
-            fail(f"Python {expected} descriptor has unknown or missing fields")
-        if (action["action"] != expected or action["languages"] != ["python"]
-                or action["engine"] != "micropython-1.24.1-ecfdd5d"
-                or action["commands"] != []):
-            fail(f"Python {expected} engine, language, action or command claims are unapproved")
-    if (android_actions[0]["mode"] != "vm"
-            or android_actions[0]["inputs"] != ["source", "micropython-bytecode"]
-            or android_actions[0]["outputs"] != []
-            or android_actions[0]["acceptedExtensions"] != [".mpy", ".py"]
-            or android_actions[0]["stdinPolicy"] != "request-only"):
-        fail("Python run descriptor differs from the supported source/bytecode contract")
-    if (android_actions[1]["mode"] != "diagnostics"
-            or android_actions[1]["analysisLevel"] != "syntax"
-            or android_actions[1]["inputs"] != ["source"]
-            or android_actions[1]["outputs"] != ["diagnostics"]
-            or android_actions[1]["acceptedExtensions"] != [".py"]
-            or android_actions[1]["stdinPolicy"] != "none"):
-        fail("Python analyze descriptor differs from nonexecuting syntax analysis")
-    if (android_actions[2]["mode"] != "artifact"
-            or android_actions[2]["inputs"] != ["source"]
-            or android_actions[2]["outputs"] != ["micropython-bytecode"]
-            or android_actions[2]["acceptedExtensions"] != [".py"]
-            or android_actions[2]["stdinPolicy"] != "none"):
-        fail("Python compile descriptor differs from nonexecuting bytecode compilation")
-    canonical = canonical_json(value)
-    if len(canonical) > 16384:
-        fail("canonical capability document exceeds 16 KiB")
-    return value, canonical, sha256(canonical)
+    """Validate one canonical Python document through the single capability module."""
+    try:
+        document, canonical, digest = capability_document.load_capabilities(path)
+    except capability_document.CapabilityError as error:
+        fail(str(error))
+    return document, canonical, digest
 
 
 def parse_version(root: Path) -> tuple[str, int]:
@@ -357,7 +272,8 @@ def stage(args: argparse.Namespace) -> None:
     print(f"Staged exact app runtime bytes and {len(asset_paths)} inventoried lease files under {stage_root}")
 
 
-def android_manifest(version: str, actions: list[str], assets_version: str) -> bytes:
+def android_manifest(version: str, actions: list[str], commands: dict[str, object],
+                     assets_version: str) -> bytes:
     manifest = ET.Element("manifest")
     ET.SubElement(manifest, "uses-sdk", {f"{{{ANDROID_NS}}}minSdkVersion": "29"})
     app = ET.SubElement(manifest, "application", {
@@ -370,7 +286,8 @@ def android_manifest(version: str, actions: list[str], assets_version: str) -> b
         "language": "python",
         "version": version,
         "actions": json.dumps(actions, ensure_ascii=False, separators=(",", ":")),
-        "commands": "{}",
+        "commands": json.dumps(commands, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":")),
         "assetsVersion": assets_version,
         "manifest": "qfli-toolchain/manifest.json",
     }
@@ -390,6 +307,13 @@ def prepare(args: argparse.Namespace) -> None:
         fail("staged canonical capability asset changed before module preparation")
     version = stage_meta["version"]
     version_code = stage_meta["versionCode"]
+    android = capability_document.project_android_profile(capabilities)
+    ohos = capability_document.project_ohos_profile(capabilities)
+    # Bind the packaged runtime to the same-run extraction record instead of a
+    # second command-line argument the caller could desynchronize.
+    runtime_inputs = stage_meta["runtimeInputs"]
+    if set(runtime_inputs) != set(ABIS):
+        fail("stage record does not bind exactly the two packaged ABIs")
     module = stage_root / "module"
     manifest = {
         "schema": 1,
@@ -398,8 +322,10 @@ def prepare(args: argparse.Namespace) -> None:
         "languages": ["python"],
         "toolchainVersion": version,
         "capabilities": capabilities,
-        "actions": [item["action"] for item in capabilities["platforms"]["android"]["actions"]],
-        "commands": {},
+        "actions": [item["action"] for item in android["actions"]],
+        # A consumer resolves a command by its stable library name. Every entry
+        # must equal an inventoried PIE driver; capability data declares none.
+        "commands": dict(android["commands"]),
         "driver": {"file": "libqfli_toolchain.so", "kind": "pie"},
         "nativeFiles": [],
         "assets": {"version": stage_meta["stdlibBundleVersion"], "archives": [], "files": [], "links": []},
@@ -426,6 +352,19 @@ def prepare(args: argparse.Namespace) -> None:
         if runtime_dst.read_bytes() != runtime_src.read_bytes():
             fail(f"runtime changed while staging jniLibs: {abi}")
         native_files = [(RUNTIME, "shared", runtime_dst)]
+        # The driver is imported into the same APK as the extracted runtime, so
+        # its NEEDED name and its undefined runtime symbols must match that file.
+        binding = runtime_inputs[abi]
+        if (not isinstance(binding, dict)
+                or set(binding) != {"file", "size", "sha256"}
+                or binding["file"] != RUNTIME
+                or type(binding["size"]) is not int
+                or not 1 <= binding["size"] <= 2147483648
+                or not isinstance(binding["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", binding["sha256"]) ):
+            fail(f"stage record runtime binding is malformed: {abi}")
+        if runtime_dst.stat().st_size != binding["size"] or sha256_file(runtime_dst) != binding["sha256"]:
+            fail(f"staged runtime differs from the same-run extraction record: {abi}")
         for filename, kind in DRIVERS.items():
             source = Path(args.driver_root) / abi / filename
             require_regular(source)
@@ -461,7 +400,7 @@ def prepare(args: argparse.Namespace) -> None:
         fail("installed manifest exceeds 32 MiB")
     (asset_root / "manifest.json").write_bytes(manifest_bytes)
     (module / "AndroidManifest.xml").write_bytes(android_manifest(
-        version, manifest["actions"], manifest["assets"]["version"]))
+        version, manifest["actions"], manifest["commands"], manifest["assets"]["version"]))
     (stage_root / "prepared.json").write_bytes(canonical_json({
         "schema": 1,
         "version": version,
@@ -470,8 +409,34 @@ def prepare(args: argparse.Namespace) -> None:
         "manifestSha256": sha256(manifest_bytes),
         "capabilitySha256": capability_hash,
         "nativeFiles": manifest["nativeFiles"],
+        "runtimeInputs": {
+            abi: {
+                "file": RUNTIME,
+                "size": (module / "jniLibs" / abi / RUNTIME).stat().st_size,
+                "sha256": sha256_file(module / "jniLibs" / abi / RUNTIME),
+            }
+            for abi in ABIS
+        },
+        "projections": {
+            "android": {
+                "actions": [item["action"] for item in android["actions"]],
+                "commands": sorted(android["commands"]),
+                "delivery": android["delivery"],
+                "presentation": android["presentation"],
+                "nestedPath": android["nestedPath"],
+            },
+            "ohos": {
+                "actions": [item["action"] for item in ohos["actions"]],
+                "commands": sorted(ohos["commands"]),
+                "delivery": ohos["delivery"],
+                "presentation": ohos["presentation"],
+                "nestedPath": ohos["nestedPath"],
+            },
+        },
     }) + b"\n")
-    print(f"Prepared pure AGP module with {len(manifest['nativeFiles'])} native records and {len(manifest['assets']['files'])} lease files")
+    print(f"Prepared pure AGP module with {len(manifest['nativeFiles'])} native records and "
+          f"{len(manifest['assets']['files'])} lease files; Android advertises "
+          f"{manifest['actions']}, OHOS advertises {ohos['actions']}")
 
 
 def run_tool(argv: list[str], label: str) -> str:
@@ -485,7 +450,7 @@ def run_tool(argv: list[str], label: str) -> str:
     return completed.stdout
 
 
-def inspect_elf(path: Path, readelf: str, kind: str, abi: str, expected_runtime_needed: bool) -> None:
+def inspect_elf(path: Path, readelf: str, kind: str, abi: str, expected_runtime_needed: bool) -> str:
     report = run_tool([readelf, "-h", "-l", "-d", "-W", str(path)], "llvm-readelf")
     if kind not in {"pie", "shared"}:
         fail(f"{path.name} has an unknown native inventory kind")
@@ -529,6 +494,66 @@ def inspect_elf(path: Path, readelf: str, kind: str, abi: str, expected_runtime_
         fail(f"{path.name} is missing the ELF DF_1_PIE flag")
     if kind == "shared" and pie_flag:
         fail(f"{path.name} shared runtime unexpectedly has the ELF DF_1_PIE flag")
+    return report
+
+
+def validate_manifest_commands(commands: object,
+                               records: object) -> dict[str, dict[str, object]]:
+    """Require every installed command to name an inventoried PIE driver member.
+
+    Capability data declares no command today, so an empty map stays valid. A
+    nonempty map must resolve to a packaged driver for both ABIs. A name that
+    exists only as prose would make an installed consumer promise air.
+    """
+    indexed = validate_native_records(records)
+    if not isinstance(commands, dict) or len(commands) > 128:
+        fail("installed manifest commands must be an object of at most 128 entries")
+    for name, command in commands.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9+._-]{0,47}", name):
+            fail(f"installed command name is outside its grammar: {name!r}")
+        if not isinstance(command, dict) or set(command) != {"file", "kind"}:
+            fail(f"installed command has unknown or missing fields: {name}")
+        filename, kind = command["file"], command["kind"]
+        if kind != "pie" or filename not in DRIVERS:
+            fail(f"installed command does not name an approved PIE driver: {name}")
+        for abi in ABIS:
+            member = f"lib/{abi}/{filename}"
+            if member not in indexed or indexed[member]["kind"] != "pie":
+                fail(f"installed command driver is not inventoried for {abi}: {name}")
+    return indexed
+
+
+def check_driver_runtime_symbols(path: Path, report: str) -> set[str]:
+    """Require every driver runtime import to come from the inventoried runtime.
+
+    The inventory records bytes and a NEEDED name. Byte identity alone cannot
+    prove the driver and the packaged runtime share the accepted ABI, so the
+    undefined dynamic symbols are compared with the literal call site list.
+    """
+    expected = DRIVER_RUNTIME_SYMBOLS.get(path.name)
+    if expected is None:
+        return set()
+    # A versioned import prints as NAME@VERSION; the symbol identity is NAME.
+    observed = {name.split("@", 1)[0] for name in UNDEFINED_SYMBOL.findall(report)}
+    if observed != expected:
+        fail(f"{path.name} runtime imports are {sorted(observed)}, expected {sorted(expected)}")
+    return observed
+
+
+def validate_runtime_source(records: object) -> dict[str, str]:
+    """Require the installed runtime to stay byte-identical to the same-run app."""
+    if not isinstance(records, dict) or set(records) != set(ABIS):
+        fail("prepared record must bind the same-run runtime for both packaged ABIs")
+    digests: dict[str, str] = {}
+    for abi, record in records.items():
+        if (not isinstance(record, dict) or set(record) != {"file", "size", "sha256"}
+                or record["file"] != RUNTIME or type(record["size"]) is not int
+                or not 1 <= record["size"] <= 2147483648
+                or not isinstance(record["sha256"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])):
+            fail(f"prepared runtime source record is malformed: {abi}")
+        digests[abi] = record["sha256"]
+    return digests
 
 
 def validate_native_records(records: object) -> dict[str, dict[str, object]]:
@@ -716,13 +741,25 @@ def inspect(args: argparse.Namespace) -> None:
         entries = zip_entries(apk)
         app_entries = zip_entries(source_apk)
         capabilities_bytes = canonical_json(manifest["capabilities"])
-        _, expected_capabilities, cap_hash = validate_capabilities(Path(args.capabilities))
+        document, expected_capabilities, cap_hash = validate_capabilities(Path(args.capabilities))
         if capabilities_bytes != expected_capabilities or cap_hash != prepared["capabilitySha256"]:
             fail("installed manifest capability bytes differ from the canonical source")
+        android = capability_document.project_android_profile(document)
+        ohos = capability_document.project_ohos_profile(document)
+        if manifest["actions"] != [item["action"] for item in android["actions"]]:
+            fail("installed manifest action list differs from the Android projection")
+        if manifest["commands"] != android["commands"]:
+            fail("installed manifest commands differ from the Android projection")
+        validate_manifest_commands(manifest["commands"], manifest["nativeFiles"])
+        if ohos["actions"] or ohos["commands"] or ohos["delivery"] != "none":
+            fail("OHOS projection advertises an operation without a wired receiver")
+        # Only the prepared stage record may vouch for the packaged runtime, so a
+        # stale record cannot make a replaced library look byte-identical.
+        runtime_sources = validate_runtime_source(prepared.get("runtimeInputs"))
+        expected_native = validate_native_records(manifest.get("nativeFiles"))
         manifest_member = "assets/qfli-toolchain/manifest.json"
         if manifest_member not in entries or apk.read(manifest_member) != manifest_path.read_bytes():
             fail("APK does not contain the prepared exact manifest bytes")
-        expected_native = validate_native_records(manifest.get("nativeFiles"))
         actual_native = {name for name in entries if name.startswith("lib/") and not name.endswith("/")}
         if actual_native != set(expected_native):
             fail(f"APK native members differ from the six-record manifest: {sorted(actual_native)}")
@@ -741,10 +778,15 @@ def inspect(args: argparse.Namespace) -> None:
             if record["file"] == RUNTIME:
                 if source_member not in app_entries or source_apk.read(source_member) != payload:
                     fail(f"packaged runtime is not byte-identical to same-run app: {record['abi']}")
+                if runtime_sources[record["abi"]] != record["sha256"]:
+                    fail(f"packaged runtime differs from the prepared same-run binding: {record['abi']}")
             extracted = stage_root / "inspect" / record["abi"] / record["file"]
             extracted.parent.mkdir(parents=True, exist_ok=True)
             extracted.write_bytes(payload)
-            inspect_elf(extracted, args.readelf, record["kind"], record["abi"], record["kind"] == "pie")
+            report = inspect_elf(extracted, args.readelf, record["kind"], record["abi"],
+                                 record["kind"] == "pie")
+            if record["file"] != RUNTIME:
+                check_driver_runtime_symbols(extracted, report)
         expected_assets = {manifest_member, "assets/qfli-toolchain/capabilities.json"}
         capabilities_member = "assets/qfli-toolchain/capabilities.json"
         if capabilities_member not in entries or apk.read(capabilities_member) != expected_capabilities:
@@ -785,7 +827,8 @@ def inspect(args: argparse.Namespace) -> None:
     metadata = {
         "protocol": PROTOCOL, "language": "python", "version": prepared["version"],
         "actions": json.dumps(manifest["actions"], separators=(",", ":")),
-        "commands": "{}", "assetsVersion": manifest["assets"]["version"],
+        "commands": json.dumps(manifest["commands"], sort_keys=True, separators=(",", ":")),
+        "assetsVersion": manifest["assets"]["version"],
         "manifest": "qfli-toolchain/manifest.json",
     }
     try:
@@ -794,7 +837,8 @@ def inspect(args: argparse.Namespace) -> None:
         dump_aapt2_manifest_failure(xmltree)
         raise
     run_tool([args.zipalign, "-c", "-P", "16", "-v", "4", str(apk_path)], "zipalign 16 KiB check")
-    print(f"PASS candidate APK {apk_path.name}: app runtime bytes unchanged, two ABI inventories, true PIE, 16 KiB ELF/ZIP alignment and pure manifest")
+    print(f"PASS candidate APK {apk_path.name}: same-run runtime bytes, six native records, "
+          f"driver/runtime symbol ABI, true PIE, 16 KiB ELF/ZIP alignment and pure manifest")
 
 
 def diagnostics(args: argparse.Namespace) -> None:
