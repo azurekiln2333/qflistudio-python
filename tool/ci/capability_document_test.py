@@ -27,8 +27,8 @@ SPEC.loader.exec_module(document)
 
 VECTOR_PATH = Path(__file__).with_name("fixtures") / "capability-canonical-vectors.json"
 VECTOR_BLOB = "e08296014837f5095f462db3e62af126d8a6bb85"
-CAPABILITIES = MODULE_PATH.parents[1] / "toolchain/capabilities.json"
-OHOS_RESOURCE = (MODULE_PATH.parents[1]
+CAPABILITIES = MODULE_PATH.parents[2] / "toolchain/capabilities.json"
+OHOS_RESOURCE = (MODULE_PATH.parents[2]
                  / "ohos/entry/src/main/resources/rawfile/qfli-toolchain-capabilities.json")
 
 
