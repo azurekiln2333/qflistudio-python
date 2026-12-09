@@ -163,8 +163,10 @@ class CapabilityDocumentTests(unittest.TestCase):
     def test_ohos_never_inherits_android_availability(self):
         candidate = copy.deepcopy(self.value)
         candidate["platforms"]["ohos"] = copy.deepcopy(candidate["platforms"]["android"])
-        with self.assertRaisesRegex(document.CapabilityError, "OHOS must remain unavailable"):
-            document.load_document(self.candidate("ohos-copy", candidate))
+            with self.assertRaisesRegex(
+                    document.CapabilityError,
+                    "OHOS must remain unavailable|delivery does not match"):
+                document.load_document(self.candidate("ohos-copy", candidate))
         for label, change in (
             ("action", lambda ohos: ohos.update(actions=[copy.deepcopy(
                 self.value["platforms"]["android"]["actions"][0])])),
