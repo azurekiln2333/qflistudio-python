@@ -1370,6 +1370,29 @@ class ProtocolTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(result.stdout, b"")
 
+    def test_cli_diagnostics_settle_with_bounded_prefix_and_status(self):
+        # The adapter owns its own diagnostic contract now: a usage refusal ends
+        # with the exact qfli-python prefix, one trailing newline and status 2,
+        # and a missing lease root is refused the same way before any VM start.
+        usage = ([], ["-c"], ["--help"], ["main.txt"])
+        for argv in usage:
+            with self.subTest(argv=str(argv)[:20]):
+                result = subprocess.run([str(CONFIG.cli)] + argv, input=b"", cwd=self.project,
+                                        env=self.env, capture_output=True, timeout=10, check=False)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"qfli-python: "), result.stderr)
+                self.assertTrue(result.stderr.endswith(b"\n"), result.stderr)
+                self.assertLessEqual(len(result.stderr), 4096)
+        without_lease = self.env.copy()
+        without_lease.pop("QFLI_PYFLOW_ASSETS_ROOT", None)
+        result = subprocess.run([str(CONFIG.cli), "main.py"], input=b"", cwd=self.project,
+                                env=without_lease, capture_output=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(result.stdout, b"")
+        self.assertEqual(result.stderr,
+                         b"qfli-python: QFLI_PYFLOW_ASSETS_ROOT must name the verified leased data root\n")
+
     def test_output_frames_are_character_bounded_and_keep_raw_bytes(self):
         # A frame never splits a UTF-8 scalar and never spans more than 4096
         # encoded bytes. CR and NUL stay literal; LF is escaped, not emitted.
