@@ -87,16 +87,35 @@ class ToolchainPackageTests(unittest.TestCase):
                 archive.writestr(name, data)
 
     def dynsym_fixture(self, name: str) -> str:
-        """Minimal llvm-readelf .dynsym rows for the driver's runtime imports."""
+        """Realistic llvm-readelf .dynsym rows for the driver's runtime imports.
+
+        The fixture carries the blank-valued undefined symbol, unversioned
+        runtime imports and versioned libc imports a real Android driver
+        reports, so the parser must tie each name to exactly one row.
+        """
         symbols = package.DRIVER_RUNTIME_SYMBOLS.get(name, set())
         rows = ["", "Symbol table '.dynsym' contains rows:",
                 "   Num:    Value          Size Type    Bind   Vis      Ndx Name"]
-        for index, symbol in enumerate(sorted(symbols), start=1):
+        rows.append("     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND ")
+        index = 1
+        rows.append(f"     {index}: 0000000000000000     0 FUNC    WEAK   DEFAULT  UND "
+                    "__cxa_finalize@LIBC (2)")
+        index += 1
+        for symbol in sorted(symbols):
             rows.append(f"     {index}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND {symbol}")
+            index += 1
+        rows.append(f"     {index}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND "
+                    "__stack_chk_fail@LIBC (2)")
+        rows.append(f"     {index + 1}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND "
+                    "isalpha@LIBC (2)")
+        rows.append(f"     {index + 2}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND strcmp@LIBC (2)")
+        rows.append(f"     {index + 3}: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND "
+                    "memcpy@LIBC (2)")
         return "\n".join(rows) + "\n"
 
     def tool_output(self, argv: list[str], label: str) -> str:
         if label == "llvm-readelf":
+            self.assertIn("--dyn-syms", argv)
             path = Path(argv[-1])
             abi = path.parent.name
             machine = "AArch64" if abi == "arm64-v8a" else "Advanced Micro Devices X86-64"
@@ -658,19 +677,64 @@ class ToolchainPackageTests(unittest.TestCase):
         self.make_apk(self.apk)
         for driver, expected in package.DRIVER_RUNTIME_SYMBOLS.items():
             report = self.dynsym_fixture(driver)
-            self.assertEqual(package.check_driver_runtime_symbols(Path(driver), report),
-                             expected)
-            with self.subTest(driver=driver, case="dropped"):
-                dropped = next(iter(sorted(expected)))
-                without = "\n".join(line for line in report.splitlines()
-                                     if not line.endswith(f"UND {dropped}")) + "\n"
-                with self.assertRaises(package.PackageError):
-                    package.check_driver_runtime_symbols(Path(driver), without)
+            # A link step records the version on the import itself, so the
+            # versioned shape is derived from these rows, not assumed.
+            versioned = "\n".join(
+                line + "@LIBC (2)" if any(line.endswith(f"UND {symbol}") for symbol in expected)
+                else line for line in report.splitlines()) + "\n"
+            self.assertNotEqual(versioned, report)
+            with self.subTest(driver=driver, case="realistic rows"):
+                self.assertEqual(package.check_driver_runtime_symbols(Path(driver), report),
+                                 expected)
+                # Unrelated nonruntime imports (libc, weak, local) stay ignored.
+                self.assertIn("__stack_chk_fail@LIBC", report)
+                self.assertIn("isalpha@LIBC", report)
+            with self.subTest(driver=driver, case="versioned"):
+                self.assertEqual(package.check_driver_runtime_symbols(
+                    Path(driver), versioned), expected)
+            with self.subTest(driver=driver, case="blank und symbol"):
+                blank_row = "     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND "
+                rows = report.splitlines()
+                # A blank-valued row sits directly above a genuine runtime row:
+                # a blank name column must not consume the following row.
+                moved = next(iter(sorted(expected)))
+                runtime_row = next(line for line in rows if line.endswith(f"UND {moved}"))
+                rows.remove(runtime_row)
+                moved_rows = list(rows)
+                moved_rows.insert(moved_rows.index(blank_row) + 1, runtime_row)
+                self.assertEqual(package.check_driver_runtime_symbols(
+                    Path(driver), "\n".join(moved_rows) + "\n"), expected)
+                # A skipped blank row and a blank UND symbol never match.
+                sparse = report.replace(
+                    blank_row + "\n",
+                    blank_row + "\n"
+                    "    97: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND k_sort\n")
+                self.assertEqual(package.check_driver_runtime_symbols(
+                    Path(driver), sparse), expected)
+                joined = report.replace(blank_row + "\n", blank_row)
+                self.assertEqual(package.check_driver_runtime_symbols(
+                    Path(driver), joined), expected)
+            for case, source, suffix in (("dropped", report, ""),
+                                         ("versioned dropped", versioned, "@LIBC (2)")):
+                with self.subTest(driver=driver, case=case):
+                    dropped = next(iter(sorted(expected)))
+                    without = "\n".join(
+                        line for line in source.splitlines()
+                        if not line.endswith(f"UND {dropped}{suffix}")) + "\n"
+                    self.assertNotEqual(without, source)
+                    with self.assertRaises(package.PackageError):
+                        package.check_driver_runtime_symbols(Path(driver), without)
             with self.subTest(driver=driver, case="extra"):
                 with self.assertRaises(package.PackageError):
                     package.check_driver_runtime_symbols(
                         Path(driver),
                         report + "     99: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND qfli_py_unreviewed\n")
+            with self.subTest(driver=driver, case="extra versioned"):
+                with self.assertRaises(package.PackageError):
+                    package.check_driver_runtime_symbols(
+                        Path(driver),
+                        report + "     99: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND "
+                                 "qfli_py_unreviewed@LIBC (2)\n")
 
     def test_runtime_symbols_are_not_checked_for_the_shared_runtime(self):
         self.assertEqual(package.check_driver_runtime_symbols(
