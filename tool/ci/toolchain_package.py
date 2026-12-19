@@ -451,7 +451,7 @@ def run_tool(argv: list[str], label: str) -> str:
 
 
 def inspect_elf(path: Path, readelf: str, kind: str, abi: str, expected_runtime_needed: bool) -> str:
-    report = run_tool([readelf, "-h", "-l", "-d", "-W", str(path)], "llvm-readelf")
+    report = run_tool([readelf, "-h", "-l", "-d", "--dyn-syms", "-W", str(path)], "llvm-readelf")
     if kind not in {"pie", "shared"}:
         fail(f"{path.name} has an unknown native inventory kind")
     type_match = re.search(r"^\s*Type:\s*(\S+)", report, re.MULTILINE)
@@ -533,8 +533,21 @@ def check_driver_runtime_symbols(path: Path, report: str) -> set[str]:
     expected = DRIVER_RUNTIME_SYMBOLS.get(path.name)
     if expected is None:
         return set()
-    # A versioned import prints as NAME@VERSION; the symbol identity is NAME.
-    observed = {name.split("@", 1)[0] for name in UNDEFINED_SYMBOL.findall(report)}
+    # llvm-readelf prints undefined dynamic symbols as one row each; a blank
+    # name column ends the symbol, never the start of the next row.  A
+    # versioned import prints as NAME@VERSION (IDX); the symbol identity is the
+    # first whitespace token of the name column before the @version suffix.
+    observed: set[str] = set()
+    for line in report.splitlines():
+        match = UNDEFINED_SYMBOL.match(line)
+        if not match:
+            continue
+        tokens = match.group(1).split()
+        if not tokens:
+            continue
+        name = tokens[0].split("@", 1)[0]
+        if name.startswith("qfli_py_"):
+            observed.add(name)
     if observed != expected:
         fail(f"{path.name} runtime imports are {sorted(observed)}, expected {sorted(expected)}")
     return observed
