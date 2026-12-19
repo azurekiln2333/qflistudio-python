@@ -60,6 +60,7 @@ void execute_command(char** argv) {
     exit(code);
 }
 }  // namespace
+}  // namespace qfli
 
 int main(int argc,char** argv) {
     using namespace qfli;
