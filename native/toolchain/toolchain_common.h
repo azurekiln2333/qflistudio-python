@@ -11,6 +11,8 @@
 
 namespace qfli {
 constexpr std::size_t kStdinLimit=1048576;
+constexpr std::size_t kEntryLimit=240;
+constexpr std::size_t kArgumentLimit=64;
 constexpr std::size_t kArtifactLimit=33554432;
 constexpr std::size_t kSourceLimit=33554432;
 struct Failure : std::runtime_error {

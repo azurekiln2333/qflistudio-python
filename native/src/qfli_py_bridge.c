@@ -577,6 +577,11 @@ QfliPyRunResult qfli_py_execute_debug_internal(const char *source,
         0, token, NULL, NULL, session, NULL);
 }
 
+static int source_contains_nul(const unsigned char *bytes, size_t length)
+{
+    return bytes != NULL && length != 0 && memchr(bytes, 0, length) != NULL;
+}
+
 QfliPyRunResult qfli_py_execute_options(const QfliPyExecutionOptions *options)
 {
     if (options == NULL)
@@ -593,6 +598,17 @@ QfliPyRunResult qfli_py_execute_options(const QfliPyExecutionOptions *options)
         || (options->artifact_fd >= 0 && !options->compile_only)
         || options->heap_kb < 0)
         return make_result(1, "", "Invalid execution options.");
+    /*
+     * Reject source NUL before the VM. The lexer cannot classify byte 0x00 both
+     * faithfully and safely: 0 terminates its operator table, so a direct byte
+     * matches no operator while mapping it to 0xFF would rewrite NULs inside
+     * string literals. source_size stays the only end marker, so NUL is never a
+     * terminator and never a blank separator. CPython also rejects NUL source.
+     * Stdin remains fully binary, and argv entries stay NUL-terminated C strings
+     * whose UTF-8 and length budgets the caller validates.
+     */
+    if (source_contains_nul((const unsigned char *)options->source, options->source_size))
+        return make_result(1, "", "Source contains NUL.");
     for (size_t i = 0; i < options->argv_count; ++i)
     {
         if (options->argv[i] == NULL)

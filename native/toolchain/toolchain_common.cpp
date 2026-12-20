@@ -41,18 +41,26 @@ std::string read_bounded(int fd,std::size_t limit) {
 std::string read_stdin(Deadline deadline) {
     std::string input;
     char buffer[16384];
+    bool hung_up=false;
     for(;;) {
         const auto left=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now()).count();
         if(left<=0) throw Failure("timeout","Finite stdin did not reach EOF before the deadline",124);
-        pollfd p{STDIN_FILENO,POLLIN,0};
-        const int rc=poll(&p,1,static_cast<int>(std::min<std::int64_t>(left,100)));
-        if(rc<0 && errno==EINTR) continue;
-        if(rc<0) throw Failure("bad_request","Cannot poll finite stdin");
-        if(rc==0) continue;
-        if(p.revents&POLLNVAL) throw Failure("bad_request","Finite stdin descriptor is invalid");
+        // A registered handler above EPIPE keeps a hung-up pipe readable for the
+        // final buffered bytes; once it reports EOF the poll is never repeated.
+        if(!hung_up) {
+            pollfd p{STDIN_FILENO,POLLIN,0};
+            const int rc=poll(&p,1,static_cast<int>(std::min<std::int64_t>(left,100)));
+            if(rc<0 && errno==EINTR) continue;
+            if(rc<0) throw Failure("bad_request","Cannot poll finite stdin");
+            if(rc==0) continue;
+            if(p.revents&POLLNVAL) throw Failure("bad_request","Finite stdin descriptor is invalid");
+            if(!(p.revents&(POLLIN|POLLHUP|POLLERR))) continue;
+            hung_up=(p.revents&POLLHUP)!=0;
+        }
         const auto n=read(STDIN_FILENO,buffer,sizeof(buffer));
         if(n<0 && (errno==EINTR || errno==EAGAIN)) continue;
-        if(n<0) throw Failure("bad_request","Cannot read finite stdin");
+        // A failed read ends the finite stream; it never becomes an endless poll.
+        if(n<0) return input;
         if(n==0) return input;
         if(static_cast<std::size_t>(n)>kStdinLimit-input.size())
             throw Failure("payload_too_large","Finite stdin exceeds 1048576 bytes");
@@ -144,7 +152,7 @@ std::pair<std::string,std::string> parent_and_name(const std::string& path) {
 }
 }
 bool relative_path(const std::string& path) {
-    if(path.empty() || path.size()>240 || path[0]=='/' || !clean_text(path) ||
+    if(path.empty() || path.size()>kEntryLimit || path[0]=='/' || !clean_text(path) ||
        path.find('\\')!=std::string::npos || path.find(':')!=std::string::npos) return false;
     std::size_t begin=0;
     do {
@@ -227,7 +235,7 @@ std::string leased_modules(const std::string& root) {
     return modules;
 }
 void validate_args(const std::vector<std::string>& args) {
-    if(args.size()>64) throw Failure("bad_request","Too many program arguments");
+    if(args.size()>kArgumentLimit) throw Failure("bad_request","Too many program arguments");
     std::size_t bytes=0;
     for(const auto& arg:args) {
         if(!valid_utf8(arg) || arg.size()>4096 || arg.find('\0')!=std::string::npos || arg.size()>16384-bytes)
@@ -276,9 +284,13 @@ Request validate_envelope(const Json& json) {
     return r;
 }
 Request validate_request(const Json& json) {
-    keys(json,{"protocol","sessionId","action","language","projectRoot","entry","outputDir",
-        "assetsRoot","timeoutMs","stdinPresent","argv","lease"},{"options"});
+    // Correlation precedes semantics: a required envelope field that is missing
+    // or wrong-typed is reported instead of a later semantic field.
     Request r=validate_envelope(json);
+    const std::set<std::string> semantic{
+        "action","language","projectRoot","entry","outputDir","assetsRoot",
+        "timeoutMs","stdinPresent","argv","protocol","sessionId","lease"};
+    keys(json,semantic,{"options"});
     const auto& stdin_present=json.at("stdinPresent");
     if(stdin_present.kind!=Json::Kind::boolean) throw JsonError("stdinPresent must be a boolean");
     r.stdin_present=stdin_present.boolean;
@@ -294,6 +306,8 @@ Request validate_request(const Json& json) {
     if(!getcwd(cwd,sizeof(cwd)) || r.project!=cwd)
         throw Failure("bad_request","Driver cwd must equal canonical projectRoot");
     r.entry=text(json.at("entry"));
+    // A decoded NUL cannot be a canonical relative path; it is a semantic
+    // failure after accepted, unlike NUL in protocol/session/lease.
     if(!relative_path(r.entry)) throw JsonError("Invalid entry path");
     r.bytecode=has_extension(r.entry,".mpy");
     if((!has_extension(r.entry,".py") && !r.bytecode) || (r.bytecode && r.action!="run"))
@@ -342,9 +356,12 @@ QfliPyRunResult execute_runtime(const Request& r,const std::string& input,int ar
     const std::string absolute=r.project+(r.project=="/"?"":"/")+r.entry;
     const std::string modules=leased_modules(r.assets);
     QfliPyExecutionOptions options{};
-    options.source=r.bytecode?nullptr:r.source.data();
+    // Empty source still needs a non-NULL pointer; bytecode input is FD-only.
+    options.source=r.bytecode?nullptr:(r.source.empty()?"":r.source.data());
     options.source_size=r.source.size();
-    options.stdin_data=reinterpret_cast<const unsigned char*>(input.data());
+    // An empty request has no borrowable bytes; NULL with size zero is the contract.
+    options.stdin_data=input.empty()?nullptr:
+        reinterpret_cast<const unsigned char*>(input.data());
     options.stdin_size=input.size();
     options.project_dir=r.project.c_str();options.entry_file=absolute.c_str();
     options.compile_only=r.action!="run";options.bytecode_file=nullptr;
@@ -353,6 +370,7 @@ QfliPyRunResult execute_runtime(const Request& r,const std::string& input,int ar
     options.artifact_fd=artifact;options.artifact_byte_limit=kArtifactLimit;
     options.output_callback=raw_output;options.output_opaque=&sink;
     options.bytecode_fd=r.bytecode?r.entry_fd.get():-1;
+    // Run mode has no supervisor cancellation token; Next owns supervised stop.
     auto result=qfli_py_execute_options(&options);
     // Pre-VM validation/cancellation still returns legacy text, never duplicate callbacks.
     if(result.output && result.output[0]) raw_output(QFLI_PY_OUTPUT_STDOUT,

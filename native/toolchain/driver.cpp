@@ -3,12 +3,14 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <climits>
 #include <cstring>
 #include <fcntl.h>
-#include <iostream>
+#include <memory>
 #include <poll.h>
+#include <string>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -17,7 +19,11 @@ namespace {
 constexpr std::size_t kRetained=131072;
 constexpr std::size_t kChunk=4096;
 constexpr std::size_t kTransport=1048576;
+constexpr std::size_t kLine=65536;
 constexpr std::size_t kEvents=8192;
+// Text frames keep room for the artifact plus one terminal.
+constexpr std::size_t kReservedFrames=4;
+constexpr std::size_t kReservedBytes=32768;
 constexpr unsigned char kMpyVersion=6;
 constexpr unsigned char kMpyFeatureByteWithoutNative=0;
 static_assert(CHAR_BIT==8,"MicroPython bytecode headers use 8-bit bytes");
@@ -34,69 +40,119 @@ public:
     }
     void emit(const std::string& event,const std::string& fields) {
         if(terminal_) throw Failure("protocol_error","Attempted post-terminal output");
-        const auto line="{\"protocol\":\"qfli-toolchain/1\",\"sessionId\":"+json_quote(session_)+
-            ",\"seq\":"+std::to_string(sequence_+1)+",\"event\":"+json_quote(event)+fields+"}\n";
-        if(line.size()>65536 || line.size()>kTransport-transport_ || sequence_>=kEvents)
+        const auto line=frame(event,fields);
+        if(sequence_>=kEvents || line.size()>kLine || line.size()>kTransport-transport_)
             throw Failure("output_limit","Protocol transport limit reached");
         write_all(STDOUT_FILENO,line.data(),line.size());
         transport_+=line.size();++sequence_;
         if(event=="done" || event=="error") terminal_=true;
     }
+    // Exact bytes are cheap to build; every emission rechecks them.
+    std::string frame(const std::string& event,const std::string& fields) const {
+        return "{\"protocol\":\"qfli-toolchain/1\",\"sessionId\":"+json_quote(session_)+
+            ",\"seq\":"+std::to_string(sequence_+1)+",\"event\":"+json_quote(event)+fields+"}\n";
+    }
+    bool room(const std::string& line) const {
+        // A text frame leaves room for the program's single terminal line. The
+        // artifact is small and also covered by the reserved bytes.
+        return sequence_+kReservedFrames<kEvents && line.size()<=kLine &&
+            line.size()+kReservedBytes<=kTransport-transport_;
+    }
+    // Accepts only bytes this driver will emit: the budget counts accepted text,
+    // and accepted text always reaches a frame before the terminal is written.
     bool append_text(std::string& pending,const std::string& character) {
-        if(dropping_) return false;
-        if(character.size()>kRetained-retained_) {truncated_=true;dropping_=true;return false;}
+        if(retained_+character.size()>kRetained) {truncated_=true;return false;}
         pending+=character;retained_+=character.size();
         return true;
     }
-    void text(const char* kind,std::string& pending) {
-        if(pending.empty()) return;
-        // Reserve room for the artifact and exactly one terminal; never drop them.
-        if(sequence_>=kEvents-3 || transport_+pending.size()*6+1024>kTransport-4096) {
-            pending.clear();truncated_=true;dropping_=true;limit_=true;return;
+    // Returns false once text stopped; the program itself keeps running.
+    bool text(const char* kind,std::string& pending) {
+        if(pending.empty()) return true;
+        if(!room(frame(kind,",\"text\":"+json_quote(pending)))) {
+            // Sizing above makes this unreachable. Should it happen, the bytes are
+            // never emitted, so the budget stops counting them.
+            retained_-=pending.size();pending.clear();truncated_=true;return false;
         }
-        emit(kind,",\"text\":"+json_quote(pending));pending.clear();
+        emit(kind,",\"text\":"+json_quote(pending));
+        pending.clear();
+        return retained_<kRetained;
+    }
+    // A size-fitting UTF-8 prefix of the diagnostic; never invent a shorter code.
+    std::string diagnostic(const std::string& message) const {
+        std::string text=message;
+        if(text.size()>kRetained-retained_) {
+            text.resize(kRetained-retained_);
+            // Trim only the bytes needed to end on a complete UTF-8 boundary.
+            while(!text.empty() && !valid_utf8(text)) text.pop_back();
+        }
+        auto fits=[&](const std::string& candidate) {
+            if(!valid_utf8(candidate)) return false;
+            // Only the reserved slot has to hold the terminal; text already stopped.
+            const auto size=frame("error",",\"text\":"+json_quote(candidate)).size();
+            return size<=kLine && size+transport_<=kTransport;
+        };
+        while(!text.empty() && !fits(text)) {
+            // Trim one complete UTF-8 sequence per step, never half of one.
+            std::size_t width=1;
+            while(width<text.size() && width<4 &&
+                (static_cast<unsigned char>(text[text.size()-width])&0xc0)==0x80) ++width;
+            text.resize(text.size()-width);
+        }
+        return text;
     }
     void terminal(int code,const std::string& error_code={},const std::string& message={}) {
-        std::string diagnostic=message;
-        if(diagnostic.size()>kRetained-retained_) {
-            diagnostic.resize(kRetained-retained_);
-            while(!valid_utf8(diagnostic) && !diagnostic.empty()) diagnostic.pop_back();
-            truncated_=true;
-        }
-        retained_+=diagnostic.size();
-        const auto fields=",\"exitCode\":"+std::to_string(code)+",\"outputTruncated\":"+
-            ((truncated_)?"true":"false");
-        if(error_code.empty()) emit("done",fields);
-        else emit("error",",\"code\":"+json_quote(error_code)+",\"text\":"+json_quote(diagnostic)+fields);
+        const std::size_t original=message.size();
+        if(!error_code.empty()) message_=diagnostic(message);
+        if(message_.size()<original) truncated_=true;
+        retained_+=message_.size();
+        auto fields=",\"exitCode\":"+std::to_string(code)+",\"outputTruncated\":"+
+            (truncated_?"true":"false");
+        if(!error_code.empty()) fields=",\"code\":"+json_quote(error_code)+
+            ",\"text\":"+json_quote(message_)+fields;
+        // The reservation above guarantees this last line fits its own limits.
+        emit(error_code.empty()?"done":"error",fields);
     }
+    // A worker-side dropped tail still marks the terminal as truncated.
     void truncated() {truncated_=true;}
-    bool limit() const {return limit_;}
 private:
-    std::string session_;
+    std::string session_,message_;
     std::size_t sequence_=0,transport_=0,retained_=0;
-    bool truncated_=false,dropping_=false,terminal_=false,limit_=false;
+    bool truncated_=false,terminal_=false;
 };
 class Utf8Stream {
 public:
     Utf8Stream(Events& events,const char* kind):events_(events),kind_(kind) {}
+    // Bytes past the retained budget are not decoded; the program keeps running.
     void bytes(const unsigned char* data,std::size_t size) {
-        for(std::size_t i=0;i<size;++i) feed(data[i]);
-        flush();
+        for(std::size_t i=0;i<size && !full_;++i) feed(data[i]);
     }
     void finish() {
+        if(full_) return;
+        // An unfinished multi-byte prefix becomes exactly one replacement.
         if(!sequence_.empty()) {put("\xef\xbf\xbd");sequence_.clear();}
-        flush();
+        stream();
     }
 private:
     Events& events_;
     const char* kind_;
     std::string sequence_,chunk_;
     unsigned expected_=0;
+    bool full_=false;
     void put(const std::string& cp) {
-        if(chunk_.size()+cp.size()>kChunk) flush();
-        events_.append_text(chunk_,cp);
+        // Flush first when this character would overflow the frame, so every text
+        // frame stays within one chunk's worth of encoded bytes.
+        if(chunk_.size()+cp.size()>kChunk) stream();
+        if(full_) return;
+        if(!events_.append_text(chunk_,cp)) {
+            // Emit the accepted bytes before stopping, so the budget never counts
+            // text that no frame carries.
+            stream();full_=true;return;
+        }
     }
-    void flush() {events_.text(kind_,chunk_);}
+    void stream() {
+        if(chunk_.empty()) return;
+        if(!events_.text(kind_,chunk_)) full_=true;
+    }
     void feed(unsigned char c) {
         if(sequence_.empty()) {
             if(c<0x80) put(std::string(1,static_cast<char>(c)));
@@ -106,9 +162,9 @@ private:
             } else put("\xef\xbf\xbd");
             return;
         }
+        // Overlong, surrogate and out-of-range lead bytes reject on every check.
         const auto first=static_cast<unsigned char>(sequence_[0]);
-        const bool second=sequence_.size()==1;
-        if(c<0x80 || c>0xbf || (second &&
+        if(c<0x80 || c>0xbf || (sequence_.size()==1 &&
             ((first==0xe0 && c<0xa0) || (first==0xed && c>0x9f) ||
              (first==0xf0 && c<0x90) || (first==0xf4 && c>0x8f)))) {
             put("\xef\xbf\xbd");sequence_.clear();feed(c);return;
@@ -202,8 +258,7 @@ int execute(Request& request,Events& events,Deadline deadline) {
     const auto input=read_stdin(deadline);
     if(!request.stdin_present && !input.empty())
         throw Failure("bad_request","stdinPresent=false requires zero request bytes");
-    // run explicitly uses request-only input; analyze/compile use none. Neither
-    // policy reads project input.txt or infers input presence from byte length.
+    // A stdin error is reported only after the accepted envelope exists.
     if(request.action!="run" && !input.empty())
         throw Failure("bad_request","Analyze and compile do not accept stdin");
     if(Clock::now()>=deadline) throw Failure("timeout","Deadline expired before native launch",124);
@@ -222,8 +277,9 @@ int execute(Request& request,Events& events,Deadline deadline) {
         auto native=execute_runtime(request,input,artifact.fd.get(),sink);
         WorkerStatus status{process_exit_code(native.exit_code),native.truncated,sink.failed?1:0};
         qfli_py_result_free(&native);
+        // The report, not the process status, names a Python-level exit.
         try {write_all(result.write_end.get(),&status,sizeof(status));} catch(...) {_exit(125);}
-        _exit(status.exit_code);
+        _exit(0);
     }
     Child child(pid);
     out.write_end.reset();err.write_end.reset();result.write_end.reset();
@@ -232,14 +288,19 @@ int execute(Request& request,Events& events,Deadline deadline) {
     std::array<unsigned char,sizeof(WorkerStatus)> report{};
     std::size_t report_size=0;
     int wait_status=0;
-    bool exited=false,expired=false;
+    bool exited=false,stopped=false,expired=false;
+    // The report names the VM's own status even for a Python exception.
+    WorkerStatus status{};
     auto drain_deadline=deadline;
     while(out.read_end.get()>=0 || err.read_end.get()>=0 || result.read_end.get()>=0 || !exited) {
         const auto now=Clock::now();
-        if(!expired && (now>=deadline || events.limit())) {
-            expired=true;child.stop();drain_deadline=now+std::chrono::seconds(2);
+        if(!stopped && now>=deadline) {
+            expired=true;stopped=true;child.stop();
+            drain_deadline=now+std::chrono::seconds(2);
         }
-        if(expired && now>=drain_deadline) {
+        // Bytes written before the stop are still framed; a killed worker's
+        // own status is rejected below rather than reported as a result.
+        if(stopped && now>=drain_deadline) {
             out.read_end.reset();err.read_end.reset();result.read_end.reset();
             break;
         }
@@ -249,6 +310,8 @@ int execute(Request& request,Events& events,Deadline deadline) {
         if(rc<0 && errno==EINTR) continue;
         if(rc<0) throw Failure("internal","Cannot poll runtime output");
         for(std::size_t i=0;i<fds.size();++i) {
+            // Every descriptor is drained even after a stream stops emitting, so
+            // a truncating writer cannot block on a full pipe.
             if(fds[i].fd<0 || !(fds[i].revents&(POLLIN|POLLHUP|POLLERR))) continue;
             unsigned char bytes[4096];
             // Bound each drain turn so an endless writer cannot starve deadline checks.
@@ -259,9 +322,11 @@ int execute(Request& request,Events& events,Deadline deadline) {
                 if(i==0) {stdout_stream.finish();out.read_end.reset();}
                 else if(i==1) {stderr_stream.finish();err.read_end.reset();}
                 else result.read_end.reset();
-            } else if(i==0) stdout_stream.bytes(bytes,static_cast<std::size_t>(count));
-            else if(i==1) stderr_stream.bytes(bytes,static_cast<std::size_t>(count));
-            else {
+            } else if(i==0) {
+                stdout_stream.bytes(bytes,static_cast<std::size_t>(count));
+            } else if(i==1) {
+                stderr_stream.bytes(bytes,static_cast<std::size_t>(count));
+            } else {
                 if(static_cast<std::size_t>(count)>report.size()-report_size)
                     throw Failure("protocol_error","Invalid private worker result size");
                 std::memcpy(report.data()+report_size,bytes,static_cast<std::size_t>(count));
@@ -270,14 +335,18 @@ int execute(Request& request,Events& events,Deadline deadline) {
         }
         if(!exited) exited=child.poll(wait_status);
     }
-    stdout_stream.finish();stderr_stream.finish();
-    if(events.limit()) throw Failure("output_limit","Protocol event or byte limit reached");
-    if(expired) throw Failure("timeout","Runtime deadline exceeded",124);
-    if(!exited || !WIFEXITED(wait_status) || report_size!=sizeof(WorkerStatus))
+    if(!exited || WIFSIGNALED(wait_status) || !WIFEXITED(wait_status) ||
+        report_size!=sizeof(WorkerStatus)) {
+        // The stop above kills the worker, so its exit is not a program status.
+        if(expired) throw Failure("timeout","Runtime deadline exceeded",124);
         throw Failure("run_failed","Runtime worker exited without a complete result");
-    WorkerStatus status{};std::memcpy(&status,report.data(),sizeof(status));
-    if(status.exit_code<0 || status.exit_code>255 || WEXITSTATUS(wait_status)!=status.exit_code || status.transport_failed)
-        throw Failure("protocol_error","Worker exit and result disagree");
+    }
+    if(expired) throw Failure("timeout","Runtime deadline exceeded",124);
+    // Every descriptor reached EOF, so any pending text frame can still be sent.
+    stdout_stream.finish();stderr_stream.finish();
+    std::memcpy(&status,report.data(),sizeof(status));
+    if(status.transport_failed)
+        throw Failure("protocol_error","Worker could not deliver every program byte");
     if(status.truncated) events.truncated();
     if(request.action=="compile" && status.exit_code!=0)
         throw Failure("compile_failed","MicroPython compilation failed",status.exit_code);
@@ -288,36 +357,51 @@ int execute(Request& request,Events& events,Deadline deadline) {
     }
     return status.exit_code;
 }
+[[noreturn]] void finish(Events& events,int code,const std::string& error_code={},
+    const std::string& message={}) {
+    try {events.terminal(code,error_code,message);}
+    catch(const Failure&) {
+        // The reservation makes this unreachable; never invent a second terminal.
+    }
+    exit(code);
+}
+[[noreturn]] void untrusted() {
+    // The envelope is untrusted: never reflect paths, JSON or supplied identity.
+    static const char message[]="qfli-python: invalid request envelope\n";
+    try {write_all(STDERR_FILENO,message,sizeof(message)-1);} catch(...) {}
+    exit(2);
+}
+void run(int argc,char** argv) {
+    if(argc!=3 || std::strcmp(argv[1],"--qfli-request")!=0)
+        throw Failure("bad_request","Usage: libqfli_toolchain.so --qfli-request <request.json>");
+    const auto started=Clock::now();
+    const auto bytes=read_request(argv[2]);
+    // A body with invalid JSON syntax has no accepted envelope and no session.
+    Json json;
+    try {json=parse_json(bytes);} catch(const JsonError&) {untrusted();}
+    Request envelope;
+    try {envelope=validate_envelope(json);} catch(const JsonError&) {untrusted();}
+    // A failed accepted frame leaves no session, so it reports only a status.
+    std::unique_ptr<Events> scope;
+    try {scope=std::make_unique<Events>(envelope);} catch(const std::exception&) {exit(1);}
+    Events& events=*scope;
+    try {
+        auto request=validate_request(json);
+        const auto code=execute(request,events,started+std::chrono::milliseconds(request.timeout_ms));
+        finish(events,code);
+    } catch(const JsonError&) {
+        finish(events,1,"bad_request","Request fields violate the closed schema");
+    } catch(const Failure& failure) {
+        finish(events,failure.exit_code,failure.code,failure.what());
+    } catch(const std::exception&) {
+        finish(events,1,"internal","Unexpected driver failure");
+    }
+}
 }  // namespace
 }  // namespace qfli
 
 int main(int argc,char** argv) {
     using namespace qfli;
     std::signal(SIGPIPE,SIG_IGN);
-    // Before a trusted valid request exists there is no session identity to invent.
-    try {
-        if(argc!=3 || std::strcmp(argv[1],"--qfli-request")!=0)
-            throw Failure("bad_request","Usage: libqfli_toolchain.so --qfli-request <request.json>");
-        const auto started=Clock::now();
-        const auto bytes=read_request(argv[2]);
-        const auto json=parse_json(bytes);
-        auto envelope=validate_envelope(json);
-        Events events(envelope);
-        try {
-            auto request=validate_request(json);
-            const auto code=execute(request,events,started+std::chrono::milliseconds(request.timeout_ms));
-            events.terminal(code);return code;
-        } catch(const JsonError&) {
-            events.terminal(1,"bad_request","Request fields violate the closed schema");return 1;
-        } catch(const Failure& failure) {
-            events.terminal(failure.exit_code,failure.code,failure.what());return failure.exit_code;
-        } catch(const std::exception&) {
-            events.terminal(1,"internal","Unexpected driver failure");return 1;
-        }
-    } catch(const std::exception&) {
-        // The envelope is untrusted: never reflect paths, JSON or supplied identity.
-        static const char message[]="qfli-python: invalid request envelope\n";
-        try {write_all(STDERR_FILENO,message,sizeof(message)-1);} catch(...) {}
-        return 2;
-    }
+    try {run(argc,argv);} catch(const std::exception&) {untrusted();}
 }
